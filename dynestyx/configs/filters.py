@@ -438,9 +438,13 @@ class PFResamplingConfig:
         softness (float): Temperature for soft resampling. Only used when
             `differential_method="soft"`. Lower values are closer to non-differentiable resampling,
             and higher values are closer to the differentiable method. Defaults to `0.7`.
+        alpha (float): Multiplier for the log-weight gradient correction in
+            Cuthbert's `"stop_gradient"` resampling. Cuthbert clips it to `[0, 1]`.
+            Defaults to `1.0` for the full correction. `0.0` removes the
+            correction. The forward pass is independent of `alpha`.
 
     ??? note "Algorithm Reference"
-        The stop gradient method provides an unbiased score estimate for the marginal likelihood via the classical Fisher estimate.
+        With `alpha=1.0`, the stop gradient method provides an unbiased score estimate for the marginal likelihood via the classical Fisher estimate.
         This is accomplished directly through automatic differentiation. For non-bootstrap filters, the proposal estimates will be biased.
 
         The soft resampling method provides biased score estimates, but propagates gradients through the reasmpling step. It is fast.
@@ -458,6 +462,7 @@ class PFResamplingConfig:
     base_method: ResamplingBaseMethod = "systematic"
     differential_method: ResamplingDifferentiableMethod = "stop_gradient"
     softness: float = 0.7
+    alpha: float = 1.0
 
 
 @dataclasses.dataclass(frozen=True)
