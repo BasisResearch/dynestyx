@@ -8325,11 +8325,25 @@ and higher values are closer to the differentiable method. Defaults to <code>0.7
               </div>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="dynestyx.inference.filters.PFResamplingConfig.alpha">alpha</span></code></td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Multiplier for the log-weight gradient correction in
+Cuthbert's <code>"stop_gradient"</code> resampling. Cuthbert clips it to <code>[0, 1]</code>.
+Defaults to <code>1.0</code> for the full correction. <code>0.0</code> removes the
+correction. The forward pass is independent of <code>alpha</code>.</p>
+              </div>
+            </td>
+          </tr>
       </tbody>
     </table>
         <details class="note">
 <summary>Algorithm Reference</summary>
-<p>The stop gradient method provides an unbiased score estimate for the marginal likelihood via the classical Fisher estimate.
+<p>With <code>alpha=1.0</code>, the stop gradient method provides an unbiased score estimate for the marginal likelihood via the classical Fisher estimate.
 This is accomplished directly through automatic differentiation. For non-bootstrap filters, the proposal estimates will be biased.</p>
 <p>The soft resampling method provides biased score estimates, but propagates gradients through the reasmpling step. It is fast.</p>
 <p>References:</p>
