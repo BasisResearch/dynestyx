@@ -24,9 +24,9 @@ from numpyro.handlers import seed, trace
 
 import dynestyx as dsx
 from dynestyx import DiscreteTimeSimulator
-from dynestyx.inference.configs.filter import EKFConfig, EnKFConfig, KFConfig
-from dynestyx.inference.configs.mcmc import NUTSConfig
-from dynestyx.inference.configs.smoother import EKFSmootherConfig, KFSmootherConfig
+from dynestyx.configs.filters import EKFConfig, EnKFConfig, KFConfig
+from dynestyx.configs.mcmc import NUTSConfig
+from dynestyx.configs.smoother import EKFSmootherConfig, KFSmootherConfig
 from dynestyx.inference.filters import Filter
 from dynestyx.inference.integrations.cd_dynamax.discrete_filter import (
     _lti_to_lgssm_params,
@@ -352,15 +352,8 @@ def test_cuthbert_kf_time_varying_matches_cuthbert_ekf():
     covs_kf = states_kf.chol_cov @ jnp.swapaxes(states_kf.chol_cov, -1, -2)
     covs_ekf = states_ekf.chol_cov @ jnp.swapaxes(states_ekf.chol_cov, -1, -2)
     assert jnp.allclose(covs_kf, covs_ekf, atol=1e-3)
-    # The Taylor path's potential-form observation update drops the
-    # log|det H| normalizer, so its marginal loglik is offset by
-    # sum_k log|det H(t_k)| (invisible when det H == 1, as in every constant-H
-    # fixture). The exact KF value is pinned against a brute-force joint
-    # Gaussian via test_cuthbert_kf_time_varying_matches_reference_kalman.
-    log_det_offset = jnp.sum(
-        2.0 * jnp.log(1.0 + 0.1 * IRREGULAR_TIMES)
-    )  # log|det H(t)| for H(t) = H0 * (1 + 0.1 t) with det H0 = 1
-    assert jnp.allclose(loglik_ekf - loglik_kf, log_det_offset, atol=1e-2)
+    # For linear-Gaussian models, Taylor linearization is exact.
+    assert jnp.allclose(loglik_ekf, loglik_kf, atol=1e-2)
 
 
 def test_cuthbert_kf_smoother_time_varying():

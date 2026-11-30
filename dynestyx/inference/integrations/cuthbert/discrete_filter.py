@@ -19,13 +19,14 @@ from cuthbertlib.resampling import (
 from jax.experimental import sparse as jax_sparse
 from jaxtyping import Array, Bool, Float, PRNGKeyArray, Real
 
-from dynestyx.inference.configs.filter import (
+from dynestyx.configs.filters import (
     BaseFilterConfig,
     EKFConfig,
     EnKFConfig,
     KFConfig,
     PFConfig,
 )
+from dynestyx.discretization.ode_flow import _ODEFlowStateEvolution
 from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
@@ -37,6 +38,7 @@ from dynestyx.inference.utils.distribution_utils import (
     _cholesky_state_sequence_to_dists,
 )
 from dynestyx.models import (
+    DeterministicStateEvolution,
     DynamicalModel,
     GaussianObservation,
     LinearGaussianObservation,
@@ -152,6 +154,7 @@ def _config_to_filter_kwargs(config: BaseFilterConfig) -> dict:
         kwargs["resampling_differential_method"] = (
             config.resampling_method.differential_method
         )
+        kwargs["resampling_alpha"] = config.resampling_method.alpha
     elif isinstance(config, EnKFConfig):
         reserved_hooks = {
             "modify_cross_covariance",
@@ -566,6 +569,37 @@ def run_discrete_filter(
     return marginal_loglik, states, filtered_dists
 
 
+def _pf_resampling_fn(filter_kwargs: dict):
+    base_method = filter_kwargs.get("resampling_base_method", "systematic")
+    if base_method == "systematic":
+        base_resampling_fn = systematic.resampling
+    elif base_method == "multinomial":
+        base_resampling_fn = multinomial.resampling
+    else:
+        raise ValueError(
+            f"Unsupported cuthbert PF base resampling method: {base_method!r}. "
+            "Expected one of: 'systematic', 'multinomial'."
+        )
+
+    differential_method = filter_kwargs.get(
+        "resampling_differential_method", "stop_gradient"
+    )
+    if differential_method == "stop_gradient":
+        base_resampling_fn = stop_gradient_decorator(
+            base_resampling_fn, alpha=filter_kwargs.get("resampling_alpha", 1.0)
+        )
+    elif differential_method == "straight_through":
+        pass
+    else:
+        raise ValueError(
+            "Unsupported cuthbert PF differential resampling method: "
+            f"{differential_method!r}. Expected one of: "
+            "'stop_gradient', 'straight_through'."
+        )
+
+    return base_resampling_fn
+
+
 def _cuthbert_filter_pf(dynamics: DynamicalModel, filter_kwargs: dict | None = None):
     if filter_kwargs is None:
         filter_kwargs = {}
@@ -588,32 +622,9 @@ def _cuthbert_filter_pf(dynamics: DynamicalModel, filter_kwargs: dict | None = N
         return jnp.asarray(edist.log_prob(mi.y)).sum()
 
     ess_threshold = filter_kwargs.get("ess_threshold", 0.7)
-    base_method = filter_kwargs.get("resampling_base_method", "systematic")
-    if base_method == "systematic":
-        base_resampling_fn = systematic.resampling
-    elif base_method == "multinomial":
-        base_resampling_fn = multinomial.resampling
-    else:
-        raise ValueError(
-            f"Unsupported cuthbert PF base resampling method: {base_method!r}. "
-            "Expected one of: 'systematic', 'multinomial'."
-        )
-
-    differential_method = filter_kwargs.get(
-        "resampling_differential_method", "stop_gradient"
+    resampling_fn = adaptive.ess_decorator(
+        _pf_resampling_fn(filter_kwargs), ess_threshold
     )
-    if differential_method == "stop_gradient":
-        base_resampling_fn = stop_gradient_decorator(base_resampling_fn)
-    elif differential_method == "straight_through":
-        pass
-    else:
-        raise ValueError(
-            "Unsupported cuthbert PF differential resampling method: "
-            f"{differential_method!r}. Expected one of: "
-            "'stop_gradient', 'straight_through'."
-        )
-
-    resampling_fn = adaptive.ess_decorator(base_resampling_fn, ess_threshold)
 
     pf = particle_filter.build_filter(
         init_sample=init_sample,  # type: ignore
@@ -896,6 +907,15 @@ def _cuthbert_filter_kalman(
 def _cuthbert_filter_taylor_kf(
     dynamics: DynamicalModel, filter_kwargs: dict | None = None
 ):
+    evolution = dynamics.state_evolution
+    if isinstance(evolution, DeterministicStateEvolution):
+        message = (
+            "The Cuthbert EKF requires a differentiable transition log density. "
+            "For deterministic transitions with Gaussian observations, use EnKFConfig()."
+        )
+        if isinstance(evolution, _ODEFlowStateEvolution):
+            message += " To use the EKF with ODEFlowConfig, set jitter_scale > 0."
+        raise ValueError(message)
     if filter_kwargs is None:
         filter_kwargs = {}
 

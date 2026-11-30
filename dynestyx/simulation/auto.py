@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 from jaxtyping import Array, PRNGKeyArray, PyTree, Real
 
-from dynestyx.inference.configs.filter import BaseFilterConfig
-from dynestyx.inference.configs.simulator import (
+from dynestyx.configs.filters import BaseFilterConfig
+from dynestyx.configs.simulator import (
     ODESimulatorConfig,
     SDESimulatorConfig,
     SimulatorConfig,
@@ -54,9 +54,9 @@ class Simulator(BaseSimulator):
     seed supplies randomness; the rollout itself is computed with pure JAX and
     its realized arrays are then attached to the NumPyro trace. For
     continuous-time models, pass an
-    [ODESimulatorConfig][dynestyx.inference.configs.simulator.ODESimulatorConfig]
+    [ODESimulatorConfig][dynestyx.configs.simulator.ODESimulatorConfig]
     or
-    [SDESimulatorConfig][dynestyx.inference.configs.simulator.SDESimulatorConfig]
+    [SDESimulatorConfig][dynestyx.configs.simulator.SDESimulatorConfig]
     as `simulator_config` to control how the differential equation is solved.
     Use [dsx.simulate][dynestyx.api.simulate] instead when no NumPyro trace is
     needed and an explicit `rng_key` is more convenient.
@@ -64,10 +64,11 @@ class Simulator(BaseSimulator):
     Examples:
         Prior-predictive trajectories with automatic backend selection:
 
+        >>> import dynestyx as dsx
         >>> def model(predict_times=None):
-        ...     dynamics = DynamicalModel(...)
+        ...     dynamics = dsx.DynamicalModel(...)
         ...     dsx.sample("f", dynamics, predict_times=predict_times)
-        >>> with Simulator(n_simulations=4):
+        >>> with dsx.Simulator(n_simulations=4):
         ...     predictive = Predictive(
         ...         model, num_samples=20, condition_deterministic=False
         ...     )
@@ -88,8 +89,8 @@ class Simulator(BaseSimulator):
         For posterior state rollouts, place the simulator outside the inference
         handler and retain deterministic sites from `Predictive`:
 
-        >>> with Simulator(n_simulations=100):
-        ...     with Filter():
+        >>> with dsx.Simulator(n_simulations=100):
+        ...     with dsx.Filter():
         ...         predictive = Predictive(
         ...             model,
         ...             posterior_samples=posterior_samples,
@@ -132,7 +133,7 @@ class Simulator(BaseSimulator):
     Configurations and defaults
     ---------------------------
     `simulator_config` accepts a
-    [SimulatorConfig][dynestyx.inference.configs.simulator.SimulatorConfig] and
+    [SimulatorConfig][dynestyx.configs.simulator.SimulatorConfig] and
     forwards it to the selected continuous-time backend:
 
     - stochastic continuous-time models accept `SDESimulatorConfig`;
@@ -202,7 +203,7 @@ class Simulator(BaseSimulator):
         n_simulations: Number of independent trajectories drawn per model
             execution. Defaults to one and must be greater than or equal to one.
         control_policy: Optional control policy (see
-            `dynestyx.control.discrete_controller_simulators.PolicyCallable`).
+            `dynestyx.control.PolicyCallable`).
             When given, routing ignores `dynamics.state_evolution`'s type
             entirely and always uses
             [DiscreteControlLoopSimulator][dynestyx.control.discrete_controller_simulators.DiscreteControlLoopSimulator]
@@ -211,6 +212,9 @@ class Simulator(BaseSimulator):
         filter_config: Filter configuration forwarded to
             `DiscreteControlLoopSimulator` when `control_policy` is given;
             ignored otherwise.
+        filter_dynamics: Optional model for closed-loop state estimation.
+            Defaults to the plant. Requires `control_policy` and
+            `use_true_state=False`.
         use_true_state: Forwarded to `DiscreteControlLoopSimulator` when
             `control_policy` is given; ignored otherwise. Runs the closed loop
             on the true state, with no filtering.
@@ -224,12 +228,16 @@ class Simulator(BaseSimulator):
         n_simulations: int = 1,
         control_policy: PolicyCallable | None = None,
         filter_config: BaseFilterConfig | None = None,
+        filter_dynamics: DynamicalModel | None = None,
         use_true_state: bool = False,
     ) -> None:
         super().__init__(n_simulations=n_simulations)
+        if filter_dynamics is not None and control_policy is None:
+            raise ValueError("filter_dynamics requires control_policy.")
         self.simulator_config = simulator_config
         self.control_policy = control_policy
         self.filter_config = filter_config
+        self.filter_dynamics = filter_dynamics
         self.use_true_state = use_true_state
         self.simulator: BaseSimulator | None = None
 
@@ -249,6 +257,7 @@ class Simulator(BaseSimulator):
                 self.simulator = DiscreteControlLoopSimulator(
                     control_policy=self.control_policy,
                     filter_config=self.filter_config,
+                    filter_dynamics=self.filter_dynamics,
                     use_true_state=self.use_true_state,
                     n_simulations=self.n_simulations,
                 )

@@ -1,5 +1,6 @@
 """Tests for DiscreteControlLoopSimulator and compute_cuthbert_filter_update."""
 
+import dataclasses
 import warnings
 
 import equinox as eqx
@@ -11,6 +12,13 @@ import pytest
 from numpyro.handlers import seed, trace
 
 import dynestyx as dsx
+from dynestyx.configs.filters import (
+    EKFConfig,
+    EnKFConfig,
+    KFConfig,
+    PFConfig,
+    UKFConfig,
+)
 from dynestyx.control.discrete_controller_simulators import (
     ControlledSimulatedResult,
     DiscreteControlLoopSimulator,
@@ -28,13 +36,6 @@ from dynestyx.discretizers import (
     EulerMaruyamaConfig,
     discretize_state_evolution,
 )
-from dynestyx.inference.configs.filter import (
-    EKFConfig,
-    EnKFConfig,
-    KFConfig,
-    PFConfig,
-    UKFConfig,
-)
 from dynestyx.inference.integrations.cuthbert.discrete_filter import (
     build_cuthbert_filter,
     compute_cuthbert_belief_analysis,
@@ -47,10 +48,12 @@ from dynestyx.models import (
     ContinuousTimeStateEvolution,
     DynamicalModel,
     FullDiffusion,
+    ObservationControlAlignment,
     StochasticContinuousTimeStateEvolution,
 )
 from dynestyx.models.lti_dynamics import LTI_discrete
 from dynestyx.models.observations import LinearGaussianObservation
+from dynestyx.types import ConditionedResult
 from tests.fixtures import _n_particles
 from tests.test_utils import (
     assert_finite,
@@ -890,6 +893,87 @@ def test_record_filtered_states_mean_gating(filter_config, expect_present):
     assert ("f_filtered_states_mean" in tr) is expect_present
 
 
+_GAUSSIAN_OUTPUTS = (
+    "filtered_states_mean",
+    "filtered_states_cov",
+    "filtered_states_cov_diag",
+    "filtered_states_chol_cov",
+)
+_PARTICLE_OUTPUTS = (
+    "filtered_states_mean",
+    "filtered_states_cov",
+    "filtered_states_cov_diag",
+    "filtered_particles",
+    "filtered_log_weights",
+)
+
+
+def _record_belief(config, record):
+    """``config`` with every filtered-belief ``record_*`` flag set to ``record``."""
+    return dataclasses.replace(
+        config,
+        record_filtered_states_mean=record,
+        record_filtered_states_cov=record,
+        record_filtered_states_cov_diag=record,
+        record_filtered_states_chol_cov=record,
+        record_filtered_particles=record,
+        record_filtered_log_weights=record,
+    )
+
+
+@pytest.mark.parametrize(
+    ("filter_config", "outputs"),
+    [
+        (KFConfig(filter_source="cuthbert"), _GAUSSIAN_OUTPUTS),
+        (EKFConfig(), _GAUSSIAN_OUTPUTS),
+        (EnKFConfig(n_particles=_n_particles(64)), _GAUSSIAN_OUTPUTS),
+        (PFConfig(n_particles=_n_particles(64)), _PARTICLE_OUTPUTS),
+    ],
+)
+def test_records_the_belief_outputs_filter_records(filter_config, outputs):
+    """The closed loop records the same filtered outputs Filter does, one
+    belief per grid time, and they agree with each other."""
+    T = 6
+    result = dsx.simulate(
+        _lti_1d(),
+        rng_key=jr.PRNGKey(0),
+        predict_times=jnp.arange(float(T)),
+        control_policy=_LinearPolicy(K=jnp.array([[0.5]])),
+        filter_config=_record_belief(filter_config, True),
+    )
+    all_outputs = set(_GAUSSIAN_OUTPUTS) | set(_PARTICLE_OUTPUTS)
+    for name in all_outputs:
+        value = getattr(result, name)
+        assert (value is not None) is (name in outputs), name
+        if value is not None:
+            assert value.shape[:2] == (1, T), name
+            assert jnp.all(jnp.isfinite(value)), name
+    cov = result.filtered_states_cov[0]
+    assert cov.shape == (T, 1, 1)
+    assert jnp.allclose(
+        result.filtered_states_cov_diag[0], jnp.diagonal(cov, axis1=1, axis2=2)
+    )
+    if result.filtered_states_chol_cov is not None:
+        chol = result.filtered_states_chol_cov[0]
+        assert jnp.allclose(chol @ jnp.swapaxes(chol, 1, 2), cov, atol=1e-5)
+    if result.filtered_particles is not None:
+        weights = jax.nn.softmax(result.filtered_log_weights[0], axis=-1)
+        mean = jnp.sum(weights[..., None] * result.filtered_particles[0], axis=-2)
+        assert jnp.allclose(mean, result.filtered_states_mean[0], atol=1e-5)
+
+
+def test_unrequested_belief_outputs_are_omitted():
+    result = dsx.simulate(
+        _lti_1d(),
+        rng_key=jr.PRNGKey(0),
+        predict_times=jnp.arange(5.0),
+        control_policy=_LinearPolicy(K=jnp.array([[0.5]])),
+        filter_config=_record_belief(PFConfig(n_particles=_n_particles(64)), False),
+    )
+    for name in set(_GAUSSIAN_OUTPUTS) | set(_PARTICLE_OUTPUTS):
+        assert getattr(result, name) is None, name
+
+
 def test_stateless_policy_runs_without_crashing_and_omits_policy_states():
     """Regression test: a stateless policy (no initial_policy_state given,
     s_0=None) previously crashed (jnp.expand_dims(None, axis=0)) when
@@ -1276,6 +1360,159 @@ def test_dsx_simulate_with_control_policy_forwards_filter_config():
     assert jnp.all(jnp.isfinite(result.filtered_states_mean))
 
 
+@pytest.mark.parametrize("handler", [None, dsx.Simulator, DiscreteControlLoopSimulator])
+def test_relaxed_filter_dynamics_with_deterministic_plant(handler):
+    plant = DynamicalModel(
+        initial_condition=dist.Delta(jnp.array([2.0]), event_dim=1),
+        state_evolution=dsx.DeterministicStateEvolution(
+            lambda x, u, t, t_next: x + (t_next - t) * u
+        ),
+        observation_model=dsx.DiracIdentityObservation(),
+        control_dim=1,
+        observation_control_alignment="previous_transition",
+    )
+    filter_prior_model = eqx.tree_at(
+        lambda model: model.initial_condition,
+        plant,
+        dist.Delta(jnp.zeros(1), event_dim=1),
+    )
+    filter_dynamics = dsx.relax_dynamics(
+        filter_prior_model,
+        initial_condition_cov=0.4,
+        state_evolution_cov=0.05,
+        observation_model_cov=0.2,
+    )
+    policy = _simple_policy()
+    config = EKFConfig(
+        record_filtered_states_mean=True, record_filtered_states_cov=True
+    )
+    times = jnp.arange(3.0)
+    if handler is None:
+        result = dsx.simulate(
+            plant,
+            predict_times=times,
+            rng_key=jr.key(0),
+            control_policy=policy,
+            filter_dynamics=filter_dynamics,
+            filter_config=config,
+        )
+    else:
+        with (
+            seed(rng_seed=0),
+            handler(
+                control_policy=policy,
+                filter_dynamics=filter_dynamics,
+                filter_config=config,
+            ),
+        ):
+            result = dsx.condition("trajectory", plant, predict_times=times)
+
+    assert isinstance(result, ControlledSimulatedResult)
+    assert result.states is not None and result.observations is not None
+    assert result.controls is not None and result.filtered_states_mean is not None
+    assert result.filtered_states_cov is not None
+    # The zero filter prior gives u_0 = 0. The first observation is still 2.
+    gain = 0.45 / 0.65
+    assert jnp.allclose(result.controls[0, :, 0], jnp.array([0.0, -gain]))
+    assert jnp.allclose(result.states[0, :, 0], jnp.array([2.0, 2.0, 2.0 - gain]))
+    assert jnp.array_equal(result.observations, result.states[:, 1:])
+    assert jnp.allclose(
+        result.filtered_states_mean[0, :2, 0], jnp.array([0.0, 2 * gain])
+    )
+    assert jnp.allclose(
+        result.filtered_states_cov[0, :2, 0, 0], jnp.array([0.4, 0.2 * gain])
+    )
+
+
+def test_online_filter_dynamics_match_offline_with_fixed_control():
+    plant = _lti_1d()
+    a, q = 0.8, 0.2
+    filter_dynamics = _lti_1d(A=a, Q=q, R=0.3)
+    config = KFConfig(
+        filter_source="cuthbert",
+        record_filtered_states_mean=True,
+        record_filtered_states_cov=True,
+    )
+    online = dsx.simulate(
+        plant,
+        filter_dynamics=filter_dynamics,
+        control_policy=lambda x_hat, t_now, t_next, s: (jnp.array([0.3]), s),
+        filter_config=config,
+        rng_key=jr.key(0),
+        predict_times=jnp.arange(6.0),
+    )
+    assert isinstance(online, ControlledSimulatedResult)
+    assert online.obs_times is not None and online.observations is not None
+    assert online.controls is not None and online.filtered_states_mean is not None
+    assert online.filtered_states_cov is not None
+
+    # The batch filter starts with an update at t_1. Propagate the prior
+    # through the first transition so both filters update the same belief.
+    prior = filter_dynamics.initial_condition
+    assert isinstance(prior, dist.MultivariateNormal)
+    first_prediction = dist.MultivariateNormal(
+        a * prior.mean + online.controls[0, 0],
+        a**2 * prior.covariance_matrix + q * jnp.eye(1),
+    )
+    # Offline conditioning uses same-time control records. The fixed control
+    # makes the value at each observation identical to the preceding input.
+    offline_dynamics = eqx.tree_at(
+        lambda model: (model.initial_condition, model.observation_control_alignment),
+        filter_dynamics,
+        (first_prediction, ObservationControlAlignment.SAME_TIME),
+    )
+    obs_times = online.obs_times[0]
+    with dsx.Filter(config):
+        offline = dsx.condition(
+            "trajectory",
+            offline_dynamics,
+            obs_times=obs_times,
+            obs_values=online.observations[0],
+            ctrl_times=obs_times,
+            ctrl_values=online.controls[0],
+        )
+
+    assert isinstance(offline, ConditionedResult)
+    assert offline.dists is not None and offline.times is not None
+    assert jnp.array_equal(offline.times, obs_times)
+    offline_mean = jnp.stack([belief.mean for belief in offline.dists])
+    offline_cov = jnp.stack([belief.covariance_matrix for belief in offline.dists])
+    assert jnp.allclose(offline_mean, online.filtered_states_mean[0, 1:], atol=1e-6)
+    assert jnp.allclose(offline_cov, online.filtered_states_cov[0, 1:], atol=1e-6)
+
+
+def test_shared_filter_dynamics_match_when_explicit():
+    dynamics = _lti_1d()
+    simulator = dsx.Simulator(control_policy=_simple_policy())
+    explicit = dsx.Simulator(control_policy=_simple_policy(), filter_dynamics=dynamics)
+    times = jnp.arange(3.0)
+    key = jr.key(0)
+    implicit_result = simulator.simulate(dynamics, rng_key=key, predict_times=times)
+    explicit_result = explicit.simulate(dynamics, rng_key=key, predict_times=times)
+    assert jax.tree.all(jax.tree.map(jnp.array_equal, implicit_result, explicit_result))
+
+
+def test_filter_dynamics_start_time_is_checked_under_jit():
+    dynamics = _lti_1d()
+
+    @eqx.filter_jit
+    def states(filter_t0):
+        filter_dynamics = eqx.tree_at(
+            lambda model: model.t0, dynamics, filter_t0, is_leaf=lambda x: x is None
+        )
+        return dsx.simulate(
+            dynamics,
+            filter_dynamics=filter_dynamics,
+            control_policy=_simple_policy(),
+            rng_key=jr.key(0),
+            predict_times=jnp.arange(3.0),
+        ).states
+
+    assert_finite(states(jnp.asarray(0.0)), (1, 3, 1), where="states")
+    with pytest.raises(eqx.EquinoxRuntimeError, match=r"filter_dynamics\.t0"):
+        jax.block_until_ready(states(jnp.asarray(1.0)))
+
+
 def test_dsx_simulate_with_control_policy_rejects_ctrl_values():
     dynamics = _lti_1d()
     predict_times = jnp.arange(0.0, 5.0)
@@ -1294,7 +1531,7 @@ def test_dsx_simulate_with_control_policy_rejects_ctrl_values():
 
 
 def test_dsx_simulate_with_control_policy_rejects_simulator_config():
-    from dynestyx.inference.configs.simulator import SDESimulatorConfig
+    from dynestyx.configs.simulator import SDESimulatorConfig
 
     dynamics = _lti_1d()
     predict_times = jnp.arange(0.0, 5.0)

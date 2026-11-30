@@ -9,10 +9,10 @@ import jax.numpy as jnp
 import jax.random as jr
 from jaxtyping import Array, PRNGKeyArray, PyTree, Real
 
+from dynestyx.configs.filters import BaseFilterConfig
+from dynestyx.configs.simulator import SimulatorConfig
 from dynestyx.handlers import _validate_and_prepare
 from dynestyx.inference.checkers import _validate_inference_supported_model_classes
-from dynestyx.inference.configs.filter import BaseFilterConfig
-from dynestyx.inference.configs.simulator import SimulatorConfig
 from dynestyx.inference.state_paths.reconstruct import reconstruct_state_path
 from dynestyx.inference.state_paths.score import compute_state_path_log_prob
 from dynestyx.models import DynamicalModel
@@ -42,6 +42,7 @@ def simulate(
     simulator_config: SimulatorConfig | None = None,
     control_policy: PolicyCallable | None = None,
     filter_config: BaseFilterConfig | None = None,
+    filter_dynamics: DynamicalModel | None = None,
     use_true_state: bool = False,
     initial_policy_state: PyTree | None = None,
 ) -> SimulatedResult:
@@ -50,7 +51,7 @@ def simulate(
     The simulation runs on the grid specified by `predict_times`.
 
     Args:
-        dynamics: Dynamical model to simulate.
+        dynamics: Dynamical model to simulate. In closed loop, this is the plant.
         rng_key: JAX pseudorandom number generator key.
         ctrl_times: Times associated with `ctrl_values`. If controls are
             provided, these times must match `predict_times` for models with
@@ -63,7 +64,7 @@ def simulate(
             the model's state evolution. Discrete-time models do not accept a
             simulator configuration.
         control_policy: Optional control policy (see
-            `dynestyx.control.discrete_controller_simulators.PolicyCallable`).
+            `dynestyx.control.PolicyCallable`).
             When given, controls are computed online in closed loop via
             [DiscreteControlLoopSimulator][dynestyx.control.discrete_controller_simulators.DiscreteControlLoopSimulator]
             instead of being drawn from the uncontrolled/`ctrl_values`
@@ -79,6 +80,9 @@ def simulate(
         filter_config: Filter configuration forwarded to
             `DiscreteControlLoopSimulator` when `control_policy` is given;
             ignored otherwise.
+        filter_dynamics: Optional model for closed-loop state estimation.
+            Defaults to the plant. Requires `control_policy` and
+            `use_true_state=False`.
         use_true_state: Run the closed loop on the true state instead of a
             filtered belief, forwarded to `DiscreteControlLoopSimulator` when
             `control_policy` is given; ignored otherwise. `filter_config` must be left
@@ -125,6 +129,7 @@ def simulate(
         simulator_config=simulator_config,
         control_policy=control_policy,
         filter_config=filter_config,
+        filter_dynamics=filter_dynamics,
         use_true_state=use_true_state,
     )
     _, simulation_key = jr.split(rng_key)
