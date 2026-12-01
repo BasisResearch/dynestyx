@@ -13,7 +13,7 @@ Welcome to the `dynestyx` examples page
 
 <div class="grid cards" markdown>
 
--   ![Daily reported influenza cases showing two outbreak waves](assets/gallery/particle_mcmc_influenza.png)
+-   ![Daily influenza cases above four MCMC traces and a posterior histogram for the duration of temporary immunity](assets/gallery/particle_mcmc_influenza.png)
 
     **[Particle MCMC for an influenza outbreak](tutorials/state_space_models/particle_mcmc_influenza.ipynb)**
 
