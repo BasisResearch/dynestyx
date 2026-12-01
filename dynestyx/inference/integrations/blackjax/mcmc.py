@@ -76,6 +76,23 @@ def _run_chains(chain_keys, run_chain, initial_states):
     return jax.vmap(run_chain)(chain_keys, initial_states)
 
 
+def _postprocess_samples(
+    positions, transform_fn: Callable, num_warmup: int, batch_size: int
+) -> dict:
+    retained = jax.tree.map(lambda value: value[:, num_warmup:], positions)
+
+    @jax.jit
+    def constrain_chains(draws):
+        # Postprocessing may replay the model, so bound the number of draws
+        # evaluated together to limit memory use on long runs.
+        return jax.lax.map(
+            lambda chain: jax.lax.map(transform_fn, chain, batch_size=batch_size),
+            draws,
+        )
+
+    return constrain_chains(retained)
+
+
 def _run_blackjax(
     mcmc_key: jnp.ndarray,
     make_algorithm: Callable,
@@ -84,6 +101,7 @@ def _run_blackjax(
     num_chains: int,
     num_steps: int,
     transform_fn: Callable,
+    postprocess_batch_size: int,
     num_warmup: int = 0,
     info_fn: Callable | None = None,
     diagnostics_fn: Callable | None = None,
@@ -116,11 +134,9 @@ def _run_blackjax(
         initial_states,
     )
     diagnostics = diagnostics_fn(final_states, info) if diagnostics_fn else {}
-    constrained = jax.jit(jax.vmap(jax.vmap(transform_fn)))(positions)
-
-    if num_warmup == 0:
-        return constrained, diagnostics
-    samples = jax.vmap(lambda s: {k: v[num_warmup:] for k, v in s.items()})(constrained)
+    samples = _postprocess_samples(
+        positions, transform_fn, num_warmup, postprocess_batch_size
+    )
     return samples, diagnostics
 
 
@@ -233,6 +249,7 @@ def run_blackjax_mcmc_with_diagnostics(
             num_chains=mcmc_config.num_chains,
             num_steps=mcmc_config.num_samples,
             transform_fn=transform_fn,
+            postprocess_batch_size=mcmc_config.postprocess_batch_size,
             info_fn=nuts_info,
             diagnostics_fn=nuts_diagnostics,
         )
@@ -266,6 +283,7 @@ def run_blackjax_mcmc_with_diagnostics(
                 num_chains=mcmc_config.num_chains,
                 num_steps=mcmc_config.num_samples,
                 transform_fn=transform_fn,
+                postprocess_batch_size=mcmc_config.postprocess_batch_size,
             )
         else:
             flat, _ = ravel_pytree(ref_position)
@@ -288,6 +306,7 @@ def run_blackjax_mcmc_with_diagnostics(
                 num_chains=mcmc_config.num_chains,
                 num_steps=mcmc_config.num_samples + mcmc_config.num_warmup,
                 transform_fn=transform_fn,
+                postprocess_batch_size=mcmc_config.postprocess_batch_size,
                 num_warmup=mcmc_config.num_warmup,
             )
 
@@ -324,14 +343,17 @@ def run_blackjax_mcmc_with_diagnostics(
                 sgld.init(init_position),
                 (step_keys, step_sizes, density_keys),
             )
-            post_warmup = jax.tree_util.tree_map(
-                lambda x: x[mcmc_config.num_warmup :], chain_positions
-            )
-            return jax.vmap(transform_fn)(post_warmup)
+            return chain_positions
 
         rng_key, mcmc_key = jr.split(rng_key)
-        samples = jax.vmap(_run_sgld_chain)(
+        positions = jax.vmap(_run_sgld_chain)(
             jr.split(mcmc_key, mcmc_config.num_chains), initial_positions
+        )
+        samples = _postprocess_samples(
+            positions,
+            transform_fn,
+            mcmc_config.num_warmup,
+            mcmc_config.postprocess_batch_size,
         )
         return samples, {}
 
@@ -418,6 +440,7 @@ def run_blackjax_mcmc_with_diagnostics(
             num_chains=mcmc_config.num_chains,
             num_steps=mcmc_config.num_warmup + mcmc_config.num_samples,
             transform_fn=flat_transform,
+            postprocess_batch_size=mcmc_config.postprocess_batch_size,
             num_warmup=mcmc_config.num_warmup,
             info_fn=acceptance_info,
             diagnostics_fn=adaptive_diagnostics,
@@ -440,6 +463,7 @@ def run_blackjax_mcmc_with_diagnostics(
             num_chains=mcmc_config.num_chains,
             num_steps=mcmc_config.num_samples + mcmc_config.num_warmup,
             transform_fn=transform_fn,
+            postprocess_batch_size=mcmc_config.postprocess_batch_size,
             num_warmup=mcmc_config.num_warmup,
         )
 
