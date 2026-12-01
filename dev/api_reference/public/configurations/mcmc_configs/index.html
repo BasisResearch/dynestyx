@@ -5856,6 +5856,9 @@
 
 <h1 id="mcmc-configurations">MCMC Configurations<a class="headerlink" href="#mcmc-configurations" title="Permanent link">&para;</a></h1>
 <p><code>MCMCInference</code> is configured via MCMC config dataclasses. These specify sampler family, backend source, and algorithm hyperparameters. </p>
+<p>BlackJAX processes posterior draws one chain at a time, in batches of up to
+128 draws by default. Set <code>postprocess_batch_size</code> on the sampler config to
+reduce peak memory use when postprocessing replays an expensive model.</p>
 <p><code>AdaptiveMetropolisConfig</code> makes one joint Gaussian proposal in flattened
 unconstrained coordinates, adapting a full covariance and a global multiplier
 during warmup. It caches the current log-density estimate across rejections.
@@ -5981,6 +5984,18 @@ Supported values are <code>"numpyro"</code> and <code>"blackjax"</code>.</p>
               <div class="doc-md-description">
                 <p>NumPyro initialization strategy used when
 constructing unconstrained initial parameters.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="dynestyx.configs.mcmc.BaseMCMCConfig.postprocess_batch_size">postprocess_batch_size</span></code></td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Maximum number of posterior draws
+BlackJAX postprocesses together within a chain. Must be positive.</p>
               </div>
             </td>
           </tr>
