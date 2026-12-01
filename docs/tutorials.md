@@ -17,7 +17,7 @@ Welcome to the `dynestyx` examples page
 
     **[Particle MCMC for an influenza outbreak](tutorials/state_space_models/particle_mcmc_influenza.ipynb)**
 
-    Estimate how long temporary immunity lasted on Tristan da Cunha using Adaptive Metropolis and a bootstrap particle filter.
+    Particle MCMC for epidemiology, adapted from the MFIIDD online course’s Julia example.
 
 -   ![Latent trajectory above observed Poisson counts and their expected rate](assets/gallery/sde_non_gaussian_observations.png)
 
