@@ -211,6 +211,13 @@ Welcome to the `dynestyx` examples page
 
 <div class="grid cards" markdown>
 
+-   ![Noisy observations over the central ODE trajectory and a joint scatter of EnKF-based posterior draws along the exchange-rate ridge](assets/gallery/two_compartment_pk_nuts.png)
+
+    **[Two-compartment pharmacokinetics with NUTS](deep_dives/two_compartment_pk_nuts.ipynb)**
+
+    See how Dynestyx explores a posterior ridge caused by weak parameter
+    identifiability in a stiff two-compartment pharmacokinetic (PK) model.
+
 -   ![Gradient matching takes 4.65 seconds and EnKF takes 116.35 seconds in one full-state, low-noise run](assets/gallery/l63_speedup_dirac_vs_enkf.png)
 
     **[Faster Lorenz–63 inference with full-state observations](deep_dives/l63_speedup_dirac_vs_enkf.ipynb)**
