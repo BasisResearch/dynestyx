@@ -158,7 +158,7 @@ def test_case1_simulator_obs_times_obs_values_only_discrete_runs(caplog):
             context=DiscreteTimeSimulator(),
         )
     assert re.search("Selected", caplog.text)
-    assert "f_joint_log_prob_factor" in tr or "f_marginal_loglik" in tr
+    assert "f_joint_log_prob_factor" in tr or "f_marginal_log_likelihood" in tr
 
 
 def test_case1_simulator_obs_times_obs_values_only_ode_runs(caplog):
@@ -173,7 +173,7 @@ def test_case1_simulator_obs_times_obs_values_only_ode_runs(caplog):
             context=Simulator(),
         )
     assert re.search("Selected", caplog.text)
-    assert "f_joint_log_prob_factor" in tr or "f_marginal_loglik" in tr
+    assert "f_joint_log_prob_factor" in tr or "f_marginal_log_likelihood" in tr
 
 
 def test_case1_simulator_obs_times_obs_values_only_sde_runs(caplog):
@@ -189,7 +189,7 @@ def test_case1_simulator_obs_times_obs_values_only_sde_runs(caplog):
         )
     assert re.search("Selected", caplog.text)
 
-    assert "f_joint_log_prob_factor" in tr or "f_marginal_loglik" in tr
+    assert "f_joint_log_prob_factor" in tr or "f_marginal_log_likelihood" in tr
 
 
 # -----------------------------------------------------------------------------
@@ -213,7 +213,7 @@ def test_case2_simulator_filter_all_three_runs():
         with Filter(filter_config=ContinuousTimeEKFConfig()):
             with trace() as tr, seed(rng_seed=jr.PRNGKey(0)):
                 model()
-    assert "f_marginal_loglik" in tr
+    assert "f_marginal_log_likelihood" in tr
     assert "f_predicted_states" in tr and "f_predicted_times" in tr
 
 
@@ -232,7 +232,7 @@ def test_case2_simulator_filter_obs_only_runs():
         with Filter(filter_config=ContinuousTimeEKFConfig()):
             with trace() as tr, seed(rng_seed=jr.PRNGKey(0)):
                 model()
-    assert "f_marginal_loglik" in tr
+    assert "f_marginal_log_likelihood" in tr
     # Simulator should no-op without predict_times in this chained case.
     assert "f_times" not in tr and "f_states" not in tr and "f_observations" not in tr
     assert "f_predicted_times" not in tr and "f_predicted_states" not in tr
@@ -294,7 +294,7 @@ def test_case3_filter_obs_only_runs():
     with Filter(filter_config=ContinuousTimeEKFConfig()):
         with trace() as tr, seed(rng_seed=jr.PRNGKey(0)):
             model()
-    assert "f_marginal_loglik" in tr
+    assert "f_marginal_log_likelihood" in tr
 
 
 def test_case3_filter_predict_times_only_runs(caplog):
