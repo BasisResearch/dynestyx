@@ -14,8 +14,8 @@ from dynestyx.configs.mcmc import (
     NUTSConfig,
     SGLDConfig,
 )
-from dynestyx.inference.integrations.blackjax.mcmc import (
-    _run_blackjax_mcmc_with_diagnostics,
+from dynestyx.inference.integrations.blackjax import (
+    run_blackjax_mcmc_with_diagnostics,
 )
 
 
@@ -195,6 +195,6 @@ def _blackjax_mcmc(
         | MALAConfig,
     ):
         raise ValueError(f"Invalid MCMC config: {mcmc_config}")
-    return _run_blackjax_mcmc_with_diagnostics(
-        mcmc_config, rng_key, model, verbose, *model_args, **model_kwargs
+    return run_blackjax_mcmc_with_diagnostics(
+        mcmc_config, rng_key, model, *model_args, verbose=verbose, **model_kwargs
     )

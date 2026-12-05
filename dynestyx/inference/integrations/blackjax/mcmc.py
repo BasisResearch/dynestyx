@@ -239,23 +239,13 @@ def run_blackjax_mcmc_with_diagnostics(
     model: Callable,
     /,
     *model_args,
+    verbose: bool = False,
     **model_kwargs,
 ) -> tuple[dict, dict[str, jax.Array]]:
-    """Run BlackJAX inference and return samples plus compact diagnostics."""
-    return _run_blackjax_mcmc_with_diagnostics(
-        mcmc_config, rng_key, model, False, *model_args, **model_kwargs
-    )
+    """Run BlackJAX inference and return samples plus compact diagnostics.
 
-
-def _run_blackjax_mcmc_with_diagnostics(
-    mcmc_config: BaseMCMCConfig,
-    rng_key: jnp.ndarray,
-    model: Callable,
-    verbose: bool,
-    /,
-    *model_args,
-    **model_kwargs,
-) -> tuple[dict, dict[str, jax.Array]]:
+    Set `verbose=True` to report sampling and postprocessing times.
+    """
     if verbose:
         print("BlackJAX: sampling (including initialization and warmup).", flush=True)
         sampling_started_at = perf_counter()

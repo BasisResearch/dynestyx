@@ -15,16 +15,16 @@ from dynestyx.inference.mcmc import MCMCInference
     [("numpyro", NUTSConfig), ("blackjax", NUTSConfig), ("blackjax", SGLDConfig)],
 )
 def test_mcmc_timing_and_quiet_mode(backend, config_class, capsys):
-    def model(*, verbose):
+    def model(*, multiplier):
         scale = numpyro.sample("scale", dist.LogNormal(0.0, 1.0))
-        numpyro.deterministic("scaled", scale * verbose)
+        numpyro.deterministic("scaled", scale * multiplier)
 
     config = config_class(
         num_warmup=10, num_samples=4, num_chains=1, mcmc_source=backend
     )
     key = jr.key(0)
     inference = MCMCInference(config, model)
-    samples = inference.run(key, verbose=2.0)
+    samples = inference.run(key, multiplier=2.0)
     lines = capsys.readouterr().out.splitlines()
 
     elapsed = r"\d+\.\d{2} s\."
@@ -53,7 +53,7 @@ def test_mcmc_timing_and_quiet_mode(backend, config_class, capsys):
         )
 
     quiet_inference = MCMCInference(config, model, verbose=False)
-    quiet_samples = quiet_inference.run(key, verbose=2.0)
+    quiet_samples = quiet_inference.run(key, multiplier=2.0)
     captured = capsys.readouterr()
     assert captured.out == captured.err == ""
     assert samples["scale"].size == config.num_samples
