@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from time import perf_counter
 
 import jax
 import jax.numpy as jnp
@@ -13,8 +14,8 @@ from dynestyx.configs.mcmc import (
     NUTSConfig,
     SGLDConfig,
 )
-from dynestyx.inference.integrations.blackjax import (
-    run_blackjax_mcmc_with_diagnostics,
+from dynestyx.inference.integrations.blackjax.mcmc import (
+    _run_blackjax_mcmc_with_diagnostics,
 )
 
 
@@ -28,11 +29,16 @@ class MCMCInference:
             `HMCConfig`, `AdaptiveMetropolisConfig`, `AdaptiveMWGConfig`, `SGLDConfig`, or
             `MALAConfig`).
         model: Callable probabilistic model.
+        verbose: Report phase timings and show NumPyro's progress bar.
+            Defaults to True.
     """
 
-    def __init__(self, mcmc_config: BaseMCMCConfig, model: Callable):
+    def __init__(
+        self, mcmc_config: BaseMCMCConfig, model: Callable, *, verbose: bool = True
+    ):
         self.mcmc_config = mcmc_config
         self.model = model
+        self.verbose = verbose
         self._diagnostics: dict[str, jax.Array] | None = None
 
     def get_diagnostics(self) -> dict[str, jax.Array]:
@@ -77,11 +83,21 @@ class MCMCInference:
         self._diagnostics = None
         if self.mcmc_config.mcmc_source == "numpyro":
             samples, diagnostics = _numpyro_mcmc(
-                self.mcmc_config, rng_key, self.model, *model_args, **model_kwargs
+                self.mcmc_config,
+                rng_key,
+                self.model,
+                self.verbose,
+                *model_args,
+                **model_kwargs,
             )
         elif self.mcmc_config.mcmc_source == "blackjax":
             samples, diagnostics = _blackjax_mcmc(
-                self.mcmc_config, rng_key, self.model, *model_args, **model_kwargs
+                self.mcmc_config,
+                rng_key,
+                self.model,
+                self.verbose,
+                *model_args,
+                **model_kwargs,
             )
         else:
             raise ValueError(f"Invalid MCMC source: {self.mcmc_config.mcmc_source}")
@@ -93,6 +109,7 @@ def _numpyro_mcmc(
     mcmc_config: BaseMCMCConfig,
     rng_key: jnp.ndarray,
     model: Callable,
+    verbose: bool,
     /,
     *model_args,
     **model_kwargs,
@@ -108,6 +125,7 @@ def _numpyro_mcmc(
             num_warmup=mcmc_config.num_warmup,
             num_samples=mcmc_config.num_samples,
             num_chains=mcmc_config.num_chains,
+            progress_bar=verbose,
         )
         model_kwargs["extra_fields"] = (
             *model_kwargs.get("extra_fields", ()),
@@ -127,9 +145,18 @@ def _numpyro_mcmc(
             num_warmup=mcmc_config.num_warmup,
             num_samples=mcmc_config.num_samples,
             num_chains=mcmc_config.num_chains,
+            progress_bar=verbose,
         )
     else:
         raise ValueError(f"Invalid MCMC config: {mcmc_config}")
+    if verbose:
+        print(
+            "NumPyro: sampling and collecting results (including warmup).",
+            flush=True,
+        )
+        started_at = perf_counter()
+    else:
+        started_at = None
     mcmc.run(rng_key, *model_args, **model_kwargs)
     diagnostics = {}
     if isinstance(mcmc_config, NUTSConfig):
@@ -138,13 +165,21 @@ def _numpyro_mcmc(
             "mean_acceptance_rate": jnp.mean(extra_fields["accept_prob"], axis=1),
             "num_divergences": jnp.sum(extra_fields["diverging"], axis=1),
         }
-    return mcmc.get_samples(), diagnostics
+    samples = mcmc.get_samples()
+    if started_at is not None:
+        jax.block_until_ready((samples, diagnostics))
+        print(
+            f"NumPyro: sampling and collection took {perf_counter() - started_at:.2f} s.",
+            flush=True,
+        )
+    return samples, diagnostics
 
 
 def _blackjax_mcmc(
     mcmc_config: BaseMCMCConfig,
     rng_key: jnp.ndarray,
     model: Callable,
+    verbose: bool,
     /,
     *model_args,
     **model_kwargs,
@@ -160,6 +195,6 @@ def _blackjax_mcmc(
         | MALAConfig,
     ):
         raise ValueError(f"Invalid MCMC config: {mcmc_config}")
-    return run_blackjax_mcmc_with_diagnostics(
-        mcmc_config, rng_key, model, *model_args, **model_kwargs
+    return _run_blackjax_mcmc_with_diagnostics(
+        mcmc_config, rng_key, model, verbose, *model_args, **model_kwargs
     )

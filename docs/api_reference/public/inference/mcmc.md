@@ -5,6 +5,13 @@
 For a model that calls `dsx.sample(...)`, provide observation and control data
 according to your model's signature.
 
+By default, `MCMCInference` announces its phases and reports wall-clock times,
+including JAX compilation when it occurs. BlackJAX reports sampling time
+(including model initialization and warmup) separately from diagnostics and
+sample postprocessing. NumPyro reports one duration for sampling and result
+collection, including warmup. Pass `verbose=False` to the constructor to turn
+off these messages and NumPyro's progress bar.
+
 When using the NumPyro backend, `init_params` and `extra_fields` retain their
 meaning as NumPyro `MCMC.run` options. Both backends use NumPyro helpers that can have their own keyword name collisions.
 

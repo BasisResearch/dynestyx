@@ -1,6 +1,7 @@
 """BlackJAX implementations for posterior inference on NumPyro models."""
 
 from collections.abc import Callable
+from time import perf_counter
 
 import blackjax
 import jax
@@ -93,6 +94,50 @@ def _postprocess_samples(
     return constrain_chains(retained)
 
 
+def _finish_run(
+    positions,
+    transform_fn: Callable,
+    num_warmup: int,
+    postprocess_batch_size: int,
+    sampling_started_at: float | None,
+    *,
+    final_states=None,
+    info=None,
+    diagnostics_fn: Callable | None = None,
+) -> tuple[dict, dict[str, jax.Array]]:
+    postprocessing_phase = (
+        "diagnostics and sample postprocessing"
+        if diagnostics_fn is not None
+        else "sample postprocessing"
+    )
+    if sampling_started_at is not None:
+        # JAX dispatch can return before the chain computation is finished.
+        jax.block_until_ready((positions, final_states, info))
+        print(
+            f"BlackJAX: sampling took {perf_counter() - sampling_started_at:.2f} s.",
+            flush=True,
+        )
+        print(f"BlackJAX: starting {postprocessing_phase}.", flush=True)
+        postprocessing_started_at = perf_counter()
+    else:
+        postprocessing_started_at = None
+
+    diagnostics = (
+        diagnostics_fn(final_states, info) if diagnostics_fn is not None else {}
+    )
+    samples = _postprocess_samples(
+        positions, transform_fn, num_warmup, postprocess_batch_size
+    )
+    if postprocessing_started_at is not None:
+        jax.block_until_ready((samples, diagnostics))
+        print(
+            f"BlackJAX: {postprocessing_phase} took "
+            f"{perf_counter() - postprocessing_started_at:.2f} s.",
+            flush=True,
+        )
+    return samples, diagnostics
+
+
 def _run_blackjax(
     mcmc_key: jnp.ndarray,
     make_algorithm: Callable,
@@ -102,6 +147,7 @@ def _run_blackjax(
     num_steps: int,
     transform_fn: Callable,
     postprocess_batch_size: int,
+    sampling_started_at: float | None,
     num_warmup: int = 0,
     info_fn: Callable | None = None,
     diagnostics_fn: Callable | None = None,
@@ -133,11 +179,16 @@ def _run_blackjax(
         run_chain,
         initial_states,
     )
-    diagnostics = diagnostics_fn(final_states, info) if diagnostics_fn else {}
-    samples = _postprocess_samples(
-        positions, transform_fn, num_warmup, postprocess_batch_size
+    return _finish_run(
+        positions,
+        transform_fn,
+        num_warmup,
+        postprocess_batch_size,
+        sampling_started_at,
+        final_states=final_states,
+        info=info,
+        diagnostics_fn=diagnostics_fn,
     )
-    return samples, diagnostics
 
 
 def init_model(
@@ -191,6 +242,26 @@ def run_blackjax_mcmc_with_diagnostics(
     **model_kwargs,
 ) -> tuple[dict, dict[str, jax.Array]]:
     """Run BlackJAX inference and return samples plus compact diagnostics."""
+    return _run_blackjax_mcmc_with_diagnostics(
+        mcmc_config, rng_key, model, False, *model_args, **model_kwargs
+    )
+
+
+def _run_blackjax_mcmc_with_diagnostics(
+    mcmc_config: BaseMCMCConfig,
+    rng_key: jnp.ndarray,
+    model: Callable,
+    verbose: bool,
+    /,
+    *model_args,
+    **model_kwargs,
+) -> tuple[dict, dict[str, jax.Array]]:
+    if verbose:
+        print("BlackJAX: sampling (including initialization and warmup).", flush=True)
+        sampling_started_at = perf_counter()
+    else:
+        sampling_started_at = None
+
     rng_key, init_key_master = jr.split(rng_key)
     init_keys = jr.split(init_key_master, mcmc_config.num_chains)
 
@@ -250,6 +321,7 @@ def run_blackjax_mcmc_with_diagnostics(
             num_steps=mcmc_config.num_samples,
             transform_fn=transform_fn,
             postprocess_batch_size=mcmc_config.postprocess_batch_size,
+            sampling_started_at=sampling_started_at,
             info_fn=nuts_info,
             diagnostics_fn=nuts_diagnostics,
         )
@@ -284,6 +356,7 @@ def run_blackjax_mcmc_with_diagnostics(
                 num_steps=mcmc_config.num_samples,
                 transform_fn=transform_fn,
                 postprocess_batch_size=mcmc_config.postprocess_batch_size,
+                sampling_started_at=sampling_started_at,
             )
         else:
             flat, _ = ravel_pytree(ref_position)
@@ -307,6 +380,7 @@ def run_blackjax_mcmc_with_diagnostics(
                 num_steps=mcmc_config.num_samples + mcmc_config.num_warmup,
                 transform_fn=transform_fn,
                 postprocess_batch_size=mcmc_config.postprocess_batch_size,
+                sampling_started_at=sampling_started_at,
                 num_warmup=mcmc_config.num_warmup,
             )
 
@@ -349,13 +423,13 @@ def run_blackjax_mcmc_with_diagnostics(
         positions = jax.vmap(_run_sgld_chain)(
             jr.split(mcmc_key, mcmc_config.num_chains), initial_positions
         )
-        samples = _postprocess_samples(
+        return _finish_run(
             positions,
             transform_fn,
             mcmc_config.num_warmup,
             mcmc_config.postprocess_batch_size,
+            sampling_started_at,
         )
-        return samples, {}
 
     if isinstance(mcmc_config, AdaptiveMWGConfig | AdaptiveMetropolisConfig):
         reference_position = (
@@ -441,6 +515,7 @@ def run_blackjax_mcmc_with_diagnostics(
             num_steps=mcmc_config.num_warmup + mcmc_config.num_samples,
             transform_fn=flat_transform,
             postprocess_batch_size=mcmc_config.postprocess_batch_size,
+            sampling_started_at=sampling_started_at,
             num_warmup=mcmc_config.num_warmup,
             info_fn=acceptance_info,
             diagnostics_fn=adaptive_diagnostics,
@@ -464,6 +539,7 @@ def run_blackjax_mcmc_with_diagnostics(
             num_steps=mcmc_config.num_samples + mcmc_config.num_warmup,
             transform_fn=transform_fn,
             postprocess_batch_size=mcmc_config.postprocess_batch_size,
+            sampling_started_at=sampling_started_at,
             num_warmup=mcmc_config.num_warmup,
         )
 
