@@ -255,7 +255,7 @@ def test_ode_flow_runs_sample_based_filters(filter_config):
             with trace() as tr, seed(rng_seed=2):
                 model(jnp.array([0.0, 0.05, 0.12]), jnp.ones((3, 1)))
 
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 def test_ode_flow_cuthbert_enkf_supports_observation_scoring():
@@ -546,4 +546,4 @@ def test_diffrax_sample_transition_runs_sample_based_filters(filter_config):
             with trace() as tr, seed(rng_seed=2):
                 model(jnp.array([0.0, 0.02]), jnp.zeros((2, 1)))
 
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
