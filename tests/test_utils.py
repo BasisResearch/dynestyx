@@ -10,7 +10,7 @@ import jax.numpy as jnp
 import jax.random as jr
 import numpy as np
 import pytest
-from numpyro import handlers
+from numpyro.infer import Predictive
 
 _OUTPUT_MASTER_DIR: Path | None = None
 
@@ -196,10 +196,13 @@ def run_profile_likelihood(
     output_name: str = "profile_likelihood.png",
     rng_key: jax.Array | None = None,
 ) -> tuple[jnp.ndarray, jnp.ndarray]:
-    """Read the filter likelihood factor across a parameter grid.
+    """Compute profile log-likelihood over a parameter grid using Predictive.
+
+    Uses Predictive with params to fix the profiled parameter at each grid point,
+    runs the model, and extracts f_marginal_loglik from the output.
 
     Args:
-        model: The data-conditioned model (must use Filter).
+        model: Filter-backed fixture model accepting `record_marginal_loglik`.
         param_name: Name of the parameter to profile.
         true_val: True parameter value (for vertical line in plot).
         param_min: Minimum of parameter grid.
@@ -207,13 +210,13 @@ def run_profile_likelihood(
         n_grid: Number of grid points.
         output_dir: If set, save the profile plot here.
         output_name: Filename for the saved plot.
-        rng_key: Random key for the model trace.
+        rng_key: Random key for Predictive.
 
     Returns:
         (param_grid, profile_values) as JAX arrays.
 
     Raises:
-        ValueError: If the model trace does not contain the likelihood factor.
+        ValueError: If model output does not contain f_marginal_loglik.
     """
     if rng_key is None:
         rng_key = jr.PRNGKey(0)
@@ -222,13 +225,19 @@ def run_profile_likelihood(
     keys = jr.split(rng_key, n_grid)
 
     def get_mll(param_val: float, key: jax.Array) -> float:
-        fixed_model = handlers.substitute(
-            model, data={param_name: jnp.array(param_val)}
+        pred = Predictive(
+            model,
+            params={param_name: jnp.array(param_val)},
+            num_samples=1,
+            condition_deterministic=False,
         )
-        sites = handlers.trace(handlers.seed(fixed_model, key)).get_trace()
-        if "f_marginal_log_likelihood" not in sites:
-            raise ValueError("Profile likelihood requires a filter likelihood factor.")
-        return float(sites["f_marginal_log_likelihood"]["fn"].log_factor.squeeze())
+        out = pred(key, record_marginal_loglik=True)
+        if "f_marginal_loglik" not in out:
+            raise ValueError(
+                "Model does not have f_marginal_loglik site. "
+                "Profile likelihood requires Filter."
+            )
+        return float(out["f_marginal_loglik"].squeeze())
 
     profile = jnp.array([get_mll(float(param_grid[i]), keys[i]) for i in range(n_grid)])
 
