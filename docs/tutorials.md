@@ -177,6 +177,12 @@ Welcome to the `dynestyx` examples page
 
     <!-- Thumbnail source: cell ee4d1279, output 3. Trimmed and padded. -->
 
+-   ![Persistence of a simulated weekly survey share learned wave by wave: the extended Kalman filter follows the grid posterior over 156 weeks](assets/gallery/augmented_state_online_estimation.png)
+
+    **[Online state and parameter estimation for survey tracking](tutorials/state_space_models/augmented_state_online_estimation.ipynb)**
+
+    <!-- Thumbnail source: cell sim-ekf, output 1. Trimmed and padded. -->
+
 </div>
 
 ### Deep Dives
