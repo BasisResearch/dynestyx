@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from time import perf_counter
 
 import jax
 import jax.numpy as jnp
@@ -108,6 +109,7 @@ def _numpyro_mcmc(
             num_warmup=mcmc_config.num_warmup,
             num_samples=mcmc_config.num_samples,
             num_chains=mcmc_config.num_chains,
+            progress_bar=mcmc_config.verbose,
         )
         model_kwargs["extra_fields"] = (
             *model_kwargs.get("extra_fields", ()),
@@ -127,9 +129,18 @@ def _numpyro_mcmc(
             num_warmup=mcmc_config.num_warmup,
             num_samples=mcmc_config.num_samples,
             num_chains=mcmc_config.num_chains,
+            progress_bar=mcmc_config.verbose,
         )
     else:
         raise ValueError(f"Invalid MCMC config: {mcmc_config}")
+    if mcmc_config.verbose:
+        print(
+            "NumPyro: sampling and collecting results (including warmup).",
+            flush=True,
+        )
+        started_at = perf_counter()
+    else:
+        started_at = None
     mcmc.run(rng_key, *model_args, **model_kwargs)
     diagnostics = {}
     if isinstance(mcmc_config, NUTSConfig):
@@ -138,7 +149,14 @@ def _numpyro_mcmc(
             "mean_acceptance_rate": jnp.mean(extra_fields["accept_prob"], axis=1),
             "num_divergences": jnp.sum(extra_fields["diverging"], axis=1),
         }
-    return mcmc.get_samples(), diagnostics
+    samples = mcmc.get_samples()
+    if started_at is not None:
+        jax.block_until_ready((samples, diagnostics))
+        print(
+            f"NumPyro: sampling and collection took {perf_counter() - started_at:.2f} s.",
+            flush=True,
+        )
+    return samples, diagnostics
 
 
 def _blackjax_mcmc(
