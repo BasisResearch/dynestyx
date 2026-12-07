@@ -9,13 +9,10 @@ By default, `MCMCInference` announces its phases and reports wall-clock times,
 including JAX compilation when it occurs. BlackJAX reports sampling time
 (including model initialization and warmup) separately from diagnostics and
 sample postprocessing. NumPyro reports one duration for sampling and result
-collection, including warmup. Pass `verbose=False` to the constructor to turn
-off these messages and NumPyro's progress bar.
-
-The lower-level `run_blackjax_mcmc_with_diagnostics()` function is quiet by
-default. Pass `verbose=True` to report timings when calling it directly.
-BlackJAX reserves `verbose` for inference, so use a different name for any
-model keyword passed through the BlackJAX backend.
+collection, including warmup. Set `verbose=False` on your MCMC config to
+suppress phase messages and NumPyro's progress bar. Direct calls to
+`run_blackjax_mcmc()` and `run_blackjax_mcmc_with_diagnostics()` read the
+same config setting.
 
 When using the NumPyro backend, `init_params` and `extra_fields` retain their
 meaning as NumPyro `MCMC.run` options. Both backends use NumPyro helpers that can have their own keyword name collisions.
