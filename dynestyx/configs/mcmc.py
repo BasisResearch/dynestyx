@@ -28,6 +28,8 @@ class BaseMCMCConfig:
             constructing unconstrained initial parameters.
         postprocess_batch_size (int): Maximum number of posterior draws
             BlackJAX postprocesses together within a chain. Must be positive.
+        verbose (bool): Report phase timings and show the NumPyro progress bar.
+            Defaults to True.
     """
 
     num_samples: int
@@ -36,6 +38,7 @@ class BaseMCMCConfig:
     mcmc_source: MCMCSource
     init_strategy: Callable = init_to_sample
     postprocess_batch_size: int = dataclasses.field(default=128, kw_only=True)
+    verbose: bool = dataclasses.field(default=True, kw_only=True)
 
     def __post_init__(self) -> None:
         if (
