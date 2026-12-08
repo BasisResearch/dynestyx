@@ -180,7 +180,7 @@ def test_hmm_full_row_missing_block_keeps_filter_finite_and_normalized():
 
     assert filtered.shape == (len(obs_times), 2)
     assert log_filtered.shape == (len(obs_times), 2)
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
     assert jnp.allclose(filtered.sum(axis=-1), 1.0)
 
 
@@ -443,7 +443,7 @@ def test_hmm_partial_missing_independent_categorical_keeps_filter_finite():
     filtered = tr["f_filtered_states"]["value"]
 
     assert filtered.shape == (len(obs_times), 2)
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
     assert jnp.allclose(filtered.sum(axis=-1), 1.0)
 
 
@@ -462,7 +462,7 @@ def test_hmm_full_row_missing_scalar_categorical_keeps_filter_finite():
     filtered = tr["f_filtered_states"]["value"]
 
     assert filtered.shape == (len(obs_times), 2)
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
     assert jnp.allclose(filtered.sum(axis=-1), 1.0)
 
 
@@ -482,10 +482,10 @@ def test_hmm_fully_observed_scalar_categorical_integer_labels_match_float_path()
         obs_values_float,
     )
 
-    assert jnp.isfinite(tr_int["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr_int["f_marginal_log_likelihood"]["fn"].log_factor)
     assert jnp.allclose(
-        tr_int["f_marginal_loglik"]["value"],
-        tr_float["f_marginal_loglik"]["value"],
+        tr_int["f_marginal_log_likelihood"]["fn"].log_factor,
+        tr_float["f_marginal_log_likelihood"]["fn"].log_factor,
     )
     assert jnp.allclose(
         tr_int["f_filtered_states"]["value"],
