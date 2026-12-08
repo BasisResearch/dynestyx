@@ -225,7 +225,7 @@ def test_vector_hierarchical_lti_filter_loglik_and_batched_initial_cov():
             batched_initial_cov=True,
         )
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert_finite(loglik, (M,), where="loglik")
 
 
@@ -284,7 +284,7 @@ def test_unbatched_vector_fields_matching_plate_size_remain_shared():
             numpyro.handlers.seed(shared_lti_matching_plate_dim_model, jr.PRNGKey(0))
         ).get_trace(obs_times=obs_times, obs_values=obs_values, M=M)
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert_finite(loglik, (M,), where="loglik")
 
 
@@ -476,8 +476,8 @@ def test_nested_plate_filter_trace_records_batched_loglik_shape():
             numpyro.handlers.seed(nested_plate_model, jr.PRNGKey(0))
         ).get_trace(obs_times=obs_times, obs_values=obs_values, G=G, M=M)
 
-    assert "f_marginal_loglik" in tr
-    loglik = tr["f_marginal_loglik"]["value"]
+    assert "f_marginal_log_likelihood" in tr
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert_finite(loglik, (M, G), where="loglik")
 
 

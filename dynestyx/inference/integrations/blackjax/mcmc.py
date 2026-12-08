@@ -1,6 +1,7 @@
-"""BlackJAX implementations for filter-based posterior inference."""
+"""BlackJAX implementations for posterior inference on NumPyro models."""
 
 from collections.abc import Callable
+from time import perf_counter
 
 import blackjax
 import jax
@@ -76,6 +77,23 @@ def _run_chains(chain_keys, run_chain, initial_states):
     return jax.vmap(run_chain)(chain_keys, initial_states)
 
 
+def _postprocess_samples(
+    positions, transform_fn: Callable, num_warmup: int, batch_size: int
+) -> dict:
+    retained = jax.tree.map(lambda value: value[:, num_warmup:], positions)
+
+    @jax.jit
+    def constrain_chains(draws):
+        # Postprocessing may replay the model, so bound the number of draws
+        # evaluated together to limit memory use on long runs.
+        return jax.lax.map(
+            lambda chain: jax.lax.map(transform_fn, chain, batch_size=batch_size),
+            draws,
+        )
+
+    return constrain_chains(retained)
+
+
 def _run_blackjax(
     mcmc_key: jnp.ndarray,
     make_algorithm: Callable,
@@ -83,12 +101,10 @@ def _run_blackjax(
     has_chain_axis: bool,
     num_chains: int,
     num_steps: int,
-    transform_fn: Callable,
-    num_warmup: int = 0,
     info_fn: Callable | None = None,
-    diagnostics_fn: Callable | None = None,
     initial_states=None,
-) -> tuple[dict, dict[str, jax.Array]]:
+):
+    """Run the chains and return their final states, positions, and info."""
     mcmc_key, init_density_key = jr.split(mcmc_key)
     if initial_states is None:
         algorithm = make_algorithm(init_density_key)
@@ -110,18 +126,7 @@ def _run_blackjax(
             info_fn,
         )
 
-    final_states, (positions, info) = _run_chains(
-        chain_keys,
-        run_chain,
-        initial_states,
-    )
-    diagnostics = diagnostics_fn(final_states, info) if diagnostics_fn else {}
-    constrained = jax.jit(jax.vmap(jax.vmap(transform_fn)))(positions)
-
-    if num_warmup == 0:
-        return constrained, diagnostics
-    samples = jax.vmap(lambda s: {k: v[num_warmup:] for k, v in s.items()})(constrained)
-    return samples, diagnostics
+    return _run_chains(chain_keys, run_chain, initial_states)
 
 
 def init_model(
@@ -170,33 +175,38 @@ def run_blackjax_mcmc_with_diagnostics(
     mcmc_config: BaseMCMCConfig,
     rng_key: jnp.ndarray,
     model: Callable,
-    obs_times: jnp.ndarray,
-    obs_values: jnp.ndarray,
-    ctrl_times: jnp.ndarray | None = None,
-    ctrl_values: jnp.ndarray | None = None,
+    /,
     *model_args,
     **model_kwargs,
 ) -> tuple[dict, dict[str, jax.Array]]:
-    """Run BlackJAX inference and return samples plus compact diagnostics."""
+    """Run BlackJAX inference and return samples plus compact diagnostics.
+
+    Set `mcmc_config.verbose` to False to suppress phase timings.
+    """
+    if mcmc_config.verbose:
+        print("BlackJAX: sampling (including initialization and warmup).", flush=True)
+        sampling_started_at = perf_counter()
+    else:
+        sampling_started_at = None
+
     rng_key, init_key_master = jr.split(rng_key)
     init_keys = jr.split(init_key_master, mcmc_config.num_chains)
 
     init_params, potential_fn_gen, postprocess_fn = init_model(
         rng_key=init_keys,
         model=model,
-        model_args=(obs_times, obs_values, ctrl_times, ctrl_values, *model_args),
+        model_args=model_args,
         model_kwargs=model_kwargs,
         init_strategy=mcmc_config.init_strategy,
     )
     initial_positions = init_params.z
     has_chain_axis = _has_chain_axis(initial_positions, mcmc_config.num_chains)
 
-    potential_fn = potential_fn_gen(
-        obs_times, obs_values, ctrl_times, ctrl_values, *model_args, **model_kwargs
-    )
-    transform_fn = postprocess_fn(
-        obs_times, obs_values, ctrl_times, ctrl_values, *model_args, **model_kwargs
-    )
+    potential_fn = potential_fn_gen(*model_args, **model_kwargs)
+    transform_fn = postprocess_fn(*model_args, **model_kwargs)
+    draw_transform = transform_fn
+    warmup_draws_to_drop = 0
+    diagnostics_fn: Callable | None = None
 
     def make_logdensity(density_key):
         return lambda position: -potential_fn(position, density_key)
@@ -232,19 +242,18 @@ def run_blackjax_mcmc_with_diagnostics(
                 "num_divergences": jnp.sum(is_divergent, axis=1),
             }
 
-        return _run_blackjax(
+        diagnostics_fn = nuts_diagnostics
+        final_states, (positions, info) = _run_blackjax(
             mcmc_key=mcmc_key,
             make_algorithm=make_nuts,
             initial_positions=initial_positions,
             has_chain_axis=has_chain_axis,
             num_chains=mcmc_config.num_chains,
             num_steps=mcmc_config.num_samples,
-            transform_fn=transform_fn,
             info_fn=nuts_info,
-            diagnostics_fn=nuts_diagnostics,
         )
 
-    if isinstance(mcmc_config, HMCConfig):
+    elif isinstance(mcmc_config, HMCConfig):
         ref_position = (
             jax.tree_util.tree_map(lambda x: x[0], initial_positions)
             if has_chain_axis
@@ -265,15 +274,6 @@ def run_blackjax_mcmc_with_diagnostics(
             def make_hmc(density_key):
                 return blackjax.hmc(make_logdensity(density_key), **warmup_parameters)
 
-            return _run_blackjax(
-                mcmc_key=mcmc_key,
-                make_algorithm=make_hmc,
-                initial_positions=initial_positions,
-                has_chain_axis=has_chain_axis,
-                num_chains=mcmc_config.num_chains,
-                num_steps=mcmc_config.num_samples,
-                transform_fn=transform_fn,
-            )
         else:
             flat, _ = ravel_pytree(ref_position)
             inv_mass_matrix = jnp.eye(flat.shape[0])
@@ -287,18 +287,17 @@ def run_blackjax_mcmc_with_diagnostics(
                 )
 
             rng_key, mcmc_key = jr.split(rng_key)
-            return _run_blackjax(
-                mcmc_key=mcmc_key,
-                make_algorithm=make_hmc,
-                initial_positions=initial_positions,
-                has_chain_axis=has_chain_axis,
-                num_chains=mcmc_config.num_chains,
-                num_steps=mcmc_config.num_samples + mcmc_config.num_warmup,
-                transform_fn=transform_fn,
-                num_warmup=mcmc_config.num_warmup,
-            )
+            warmup_draws_to_drop = mcmc_config.num_warmup
+        final_states, (positions, info) = _run_blackjax(
+            mcmc_key=mcmc_key,
+            make_algorithm=make_hmc,
+            initial_positions=initial_positions,
+            has_chain_axis=has_chain_axis,
+            num_chains=mcmc_config.num_chains,
+            num_steps=mcmc_config.num_samples + warmup_draws_to_drop,
+        )
 
-    if isinstance(mcmc_config, SGLDConfig):
+    elif isinstance(mcmc_config, SGLDConfig):
         initial_positions = (
             initial_positions
             if has_chain_axis
@@ -331,18 +330,16 @@ def run_blackjax_mcmc_with_diagnostics(
                 sgld.init(init_position),
                 (step_keys, step_sizes, density_keys),
             )
-            post_warmup = jax.tree_util.tree_map(
-                lambda x: x[mcmc_config.num_warmup :], chain_positions
-            )
-            return jax.vmap(transform_fn)(post_warmup)
+            return chain_positions
 
         rng_key, mcmc_key = jr.split(rng_key)
-        samples = jax.vmap(_run_sgld_chain)(
+        positions = jax.vmap(_run_sgld_chain)(
             jr.split(mcmc_key, mcmc_config.num_chains), initial_positions
         )
-        return samples, {}
+        final_states, info = None, None
+        warmup_draws_to_drop = mcmc_config.num_warmup
 
-    if isinstance(mcmc_config, AdaptiveMWGConfig | AdaptiveMetropolisConfig):
+    elif isinstance(mcmc_config, AdaptiveMWGConfig | AdaptiveMetropolisConfig):
         reference_position = (
             jax.tree_util.tree_map(lambda x: x[0], initial_positions)
             if has_chain_axis
@@ -417,21 +414,21 @@ def run_blackjax_mcmc_with_diagnostics(
                 flat_initial_positions,
                 jr.split(init_density_key, mcmc_config.num_chains),
             )
-        return _run_blackjax(
+        draw_transform = flat_transform
+        warmup_draws_to_drop = mcmc_config.num_warmup
+        diagnostics_fn = adaptive_diagnostics
+        final_states, (positions, info) = _run_blackjax(
             mcmc_key=mcmc_key,
             make_algorithm=make_adaptive_algorithm,
             initial_positions=flat_initial_positions,
             has_chain_axis=True,
             num_chains=mcmc_config.num_chains,
-            num_steps=mcmc_config.num_warmup + mcmc_config.num_samples,
-            transform_fn=flat_transform,
-            num_warmup=mcmc_config.num_warmup,
+            num_steps=mcmc_config.num_samples + warmup_draws_to_drop,
             info_fn=acceptance_info,
-            diagnostics_fn=adaptive_diagnostics,
             initial_states=adaptive_initial_states,
         )
 
-    if isinstance(mcmc_config, MALAConfig):
+    elif isinstance(mcmc_config, MALAConfig):
 
         def make_mala(density_key):
             return blackjax.mala(
@@ -439,41 +436,64 @@ def run_blackjax_mcmc_with_diagnostics(
             )
 
         rng_key, mcmc_key = jr.split(rng_key)
-        return _run_blackjax(
+        warmup_draws_to_drop = mcmc_config.num_warmup
+        final_states, (positions, info) = _run_blackjax(
             mcmc_key=mcmc_key,
             make_algorithm=make_mala,
             initial_positions=initial_positions,
             has_chain_axis=has_chain_axis,
             num_chains=mcmc_config.num_chains,
-            num_steps=mcmc_config.num_samples + mcmc_config.num_warmup,
-            transform_fn=transform_fn,
-            num_warmup=mcmc_config.num_warmup,
+            num_steps=mcmc_config.num_samples + warmup_draws_to_drop,
         )
+    else:
+        raise ValueError(f"Invalid MCMC config: {mcmc_config}")
 
-    raise ValueError(f"Invalid MCMC config: {mcmc_config}")
+    postprocessing_phase = (
+        "diagnostics and sample postprocessing"
+        if diagnostics_fn is not None
+        else "sample postprocessing"
+    )
+    if sampling_started_at is not None:
+        # JAX dispatch can return before the chain computation is finished.
+        jax.block_until_ready((positions, final_states, info))
+        print(
+            f"BlackJAX: sampling took {perf_counter() - sampling_started_at:.2f} s.",
+            flush=True,
+        )
+        print(f"BlackJAX: starting {postprocessing_phase}.", flush=True)
+        postprocessing_started_at = perf_counter()
+    else:
+        postprocessing_started_at = None
+
+    diagnostics = (
+        diagnostics_fn(final_states, info) if diagnostics_fn is not None else {}
+    )
+    samples = _postprocess_samples(
+        positions,
+        draw_transform,
+        warmup_draws_to_drop,
+        mcmc_config.postprocess_batch_size,
+    )
+    if postprocessing_started_at is not None:
+        jax.block_until_ready((samples, diagnostics))
+        print(
+            f"BlackJAX: {postprocessing_phase} took "
+            f"{perf_counter() - postprocessing_started_at:.2f} s.",
+            flush=True,
+        )
+    return samples, diagnostics
 
 
 def run_blackjax_mcmc(
     mcmc_config: BaseMCMCConfig,
     rng_key: jnp.ndarray,
     model: Callable,
-    obs_times: jnp.ndarray,
-    obs_values: jnp.ndarray,
-    ctrl_times: jnp.ndarray | None = None,
-    ctrl_values: jnp.ndarray | None = None,
+    /,
     *model_args,
     **model_kwargs,
 ) -> dict:
     """Run BlackJAX-based inference and return posterior samples."""
     samples, _ = run_blackjax_mcmc_with_diagnostics(
-        mcmc_config,
-        rng_key,
-        model,
-        obs_times,
-        obs_values,
-        ctrl_times,
-        ctrl_values,
-        *model_args,
-        **model_kwargs,
+        mcmc_config, rng_key, model, *model_args, **model_kwargs
     )
     return samples

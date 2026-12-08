@@ -202,7 +202,7 @@ def run_profile_likelihood(
     runs the model, and extracts f_marginal_loglik from the output.
 
     Args:
-        model: The data-conditioned model (must use Filter).
+        model: Filter-backed fixture model accepting `record_marginal_loglik`.
         param_name: Name of the parameter to profile.
         true_val: True parameter value (for vertical line in plot).
         param_min: Minimum of parameter grid.
@@ -231,7 +231,7 @@ def run_profile_likelihood(
             num_samples=1,
             condition_deterministic=False,
         )
-        out = pred(key)
+        out = pred(key, record_marginal_loglik=True)
         if "f_marginal_loglik" not in out:
             raise ValueError(
                 "Model does not have f_marginal_loglik site. "
