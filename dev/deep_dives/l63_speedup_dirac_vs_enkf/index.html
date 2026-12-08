@@ -7102,7 +7102,7 @@ True rho: 28.0
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">25</span><span class="p">)):</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span>
     <span class="n">mcmc_enkf</span> <span class="o">=</span> <span class="n">MCMC</span><span class="p">(</span>
         <span class="n">NUTS</span><span class="p">(</span><span class="n">l63_fully_observed_model</span><span class="p">),</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">,</span> <span class="n">num_warmup</span><span class="o">=</span><span class="n">num_warmup</span>
     <span class="p">)</span>
@@ -7115,7 +7115,7 @@ True rho: 28.0
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"EnKF + NUTS: </span><span class="si">{</span><span class="n">t_enkf</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> seconds"</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-6">
-with Filter(filter_config=dsx.configs.ContinuousTimeEnKFConfig(n_particles=25)):
+with Filter(filter_config=dsx.configs.ContinuousTimeEnKFConfig(n_particles=25, record_max_elems=0)):
     mcmc_enkf = MCMC(
         NUTS(l63_fully_observed_model), num_samples=num_samples, num_warmup=num_warmup
     )

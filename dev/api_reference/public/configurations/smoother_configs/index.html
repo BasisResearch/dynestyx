@@ -5953,6 +5953,8 @@ recording fields such as <code>record_smoothed_states_mean</code>,
 <p>Smoother configs are frozen dataclasses, like filter configs. Use
 <code>dataclasses.replace(config, n_particles=100)</code> to create an updated config
 instead of assigning to its fields.</p>
+<p>For parameter-only MCMC, set <code>record_max_elems=0</code> to skip automatically recorded smoother outputs. Collecting those outputs can rerun the smoother for every retained draw. Explicit <code>record_*=True</code> settings override the size limit. To recover outputs later, enable the desired fields and run NumPyro <code>Predictive</code> on the posterior parameter draws or a subset of them.</p>
+<p>The marginal likelihood always contributes to inference. To also return it as a named <code>*_marginal_loglik</code> site, set <code>record_marginal_loglik=True</code>.</p>
 <h2 id="common-choices">Common Choices<a class="headerlink" href="#common-choices" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">dynestyx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dsx</span>
 
@@ -6025,7 +6027,7 @@ to create an updated config.</p>
 <p>The <code>record_smoothed_*</code> fields let you save intermediate smoothing outputs
 into the NumPyro trace as <code>numpyro.deterministic</code> sites, making them
 accessible after inference (e.g. for plotting smoothed trajectories).
-<code>None</code> defers to the backend's default for that quantity.</p>
+For available fields, <code>None</code> applies the per-field size limit.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>
@@ -6112,15 +6114,30 @@ of the smoothing covariance when exposed by the backend.</p>
             </td>
           </tr>
           <tr class="doc-section-item">
+            <td><code><span title="dynestyx.configs.smoother.BaseSmootherConfig.record_marginal_loglik">record_marginal_loglik</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Return the marginal log likelihood as a
+deterministic site. The likelihood factor is always included.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
             <td><code><span title="dynestyx.configs.smoother.BaseSmootherConfig.record_max_elems">record_max_elems</span></code></td>
             <td>
                   <code><span title="int">int</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Hard cap on total scalar elements saved across
-all <code>record_*</code> sites. Prevents accidentally filling device memory
-for long sequences or large state spaces. Defaults to <code>100_000</code>.</p>
+                <p>Maximum elements per automatically recorded field
+per draw (default 100,000). For parameter-only MCMC, set this to 0.
+Returning smoother outputs can rerun the smoother for each retained draw.
+Explicit recording flags override the size limit. To recover outputs
+later, enable the desired fields and run NumPyro <code>Predictive</code> on
+all or a subset of the posterior parameter draws.</p>
               </div>
             </td>
           </tr>

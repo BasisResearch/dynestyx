@@ -8210,6 +8210,7 @@ plt.show()</div>
 <span class="n">NUM_CHAINS</span> <span class="o">=</span> <span class="mi">4</span>
 
 <span class="n">parameter_enkf_config</span> <span class="o">=</span> <span class="n">EnKFConfig</span><span class="p">(</span>
+    <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
     <span class="n">n_particles</span><span class="o">=</span><span class="n">N_ENSEMBLE</span><span class="p">,</span>
     <span class="n">crn_seed</span><span class="o">=</span><span class="n">jr</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="mi">31415</span><span class="p">),</span>
     <span class="n">inflation_delta</span><span class="o">=</span><span class="n">ENKF_INFLATION_DELTA</span><span class="p">,</span>
@@ -8300,6 +8301,7 @@ PARAMETER_N_SAMPLES = 100
 NUM_CHAINS = 4
 
 parameter_enkf_config = EnKFConfig(
+    record_max_elems=0,
     n_particles=N_ENSEMBLE,
     crn_seed=jr.PRNGKey(31415),
     inflation_delta=ENKF_INFLATION_DELTA,

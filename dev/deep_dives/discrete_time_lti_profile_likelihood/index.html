@@ -7020,11 +7020,11 @@ print("Observations shape:", obs_values.shape)</div>
 <span class="k">def</span><span class="w"> </span><span class="nf">make_model</span><span class="p">(</span><span class="n">filter_type</span><span class="p">,</span> <span class="n">filter_source</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Build data-conditioned model with given filter type."""</span>
     <span class="n">config</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"kf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">),</span>
-        <span class="s2">"enkf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">EnKFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">),</span>
-        <span class="s2">"pf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">PFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">1_000</span><span class="p">,</span> <span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">),</span>
-        <span class="s2">"ekf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">EKFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">),</span>
-        <span class="s2">"ukf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">UKFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">),</span>
+        <span class="s2">"kf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"enkf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">EnKFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"pf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">PFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">1_000</span><span class="p">,</span> <span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"ekf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">EKFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"ukf"</span><span class="p">:</span> <span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">UKFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="n">filter_source</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
     <span class="p">}[</span><span class="n">filter_type</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">model</span><span class="p">():</span>
@@ -7066,11 +7066,11 @@ alpha_grid = jnp.linspace(alpha_min, alpha_max, n_grid)
 def make_model(filter_type, filter_source):
     """Build data-conditioned model with given filter type."""
     config = {
-        "kf": dsx.configs.KFConfig(filter_source=filter_source),
-        "enkf": dsx.configs.EnKFConfig(n_particles=100, filter_source=filter_source),
-        "pf": dsx.configs.PFConfig(n_particles=1_000, filter_source=filter_source),
-        "ekf": dsx.configs.EKFConfig(filter_source=filter_source),
-        "ukf": dsx.configs.UKFConfig(filter_source=filter_source),
+        "kf": dsx.configs.KFConfig(filter_source=filter_source, record_marginal_loglik=True),
+        "enkf": dsx.configs.EnKFConfig(n_particles=100, filter_source=filter_source, record_marginal_loglik=True),
+        "pf": dsx.configs.PFConfig(n_particles=1_000, filter_source=filter_source, record_marginal_loglik=True),
+        "ekf": dsx.configs.EKFConfig(filter_source=filter_source, record_marginal_loglik=True),
+        "ukf": dsx.configs.UKFConfig(filter_source=filter_source, record_marginal_loglik=True),
     }[filter_type]
 
     def model():

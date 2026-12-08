@@ -7056,7 +7056,7 @@ plt.show()
 <span class="k">def</span><span class="w"> </span><span class="nf">inference_model</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
     <span class="c1"># Keep the likelihood factor, but do not collect state histories for every MCMC draw.</span>
     <span class="k">with</span> <span class="n">block</span><span class="p">(</span><span class="n">hide_fn</span><span class="o">=</span><span class="k">lambda</span> <span class="n">message</span><span class="p">:</span> <span class="n">message</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"deterministic"</span><span class="p">):</span>
-        <span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="s2">"cd_dynamax"</span><span class="p">)):</span>
+        <span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">filter_source</span><span class="o">=</span><span class="s2">"cd_dynamax"</span><span class="p">)):</span>
             <span class="k">return</span> <span class="n">model</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-3">def polar_coefficient_logprior(alpha):
@@ -7126,7 +7126,7 @@ def model(
 def inference_model(*args, **kwargs):
     # Keep the likelihood factor, but do not collect state histories for every MCMC draw.
     with block(hide_fn=lambda message: message["type"] == "deterministic"):
-        with Filter(KFConfig(filter_source="cd_dynamax")):
+        with Filter(KFConfig(record_max_elems=0, filter_source="cd_dynamax")):
             return model(*args, **kwargs)</div>
 </div>
 </div>

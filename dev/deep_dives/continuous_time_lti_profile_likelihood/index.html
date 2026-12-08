@@ -7091,24 +7091,26 @@ print("Observations shape:", obs_values.shape)</div>
 <span class="k">def</span><span class="w"> </span><span class="nf">make_model</span><span class="p">(</span><span class="n">filter_type</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Build data-conditioned model with either a CD filter or D filter."""</span>
     <span class="n">config</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"kf"</span><span class="p">:</span> <span class="n">ContinuousTimeKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
-        <span class="s2">"ekf"</span><span class="p">:</span> <span class="n">ContinuousTimeEKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
-        <span class="s2">"ukf"</span><span class="p">:</span> <span class="n">ContinuousTimeUKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="s2">"kf"</span><span class="p">:</span> <span class="n">ContinuousTimeKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"ekf"</span><span class="p">:</span> <span class="n">ContinuousTimeEKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"ukf"</span><span class="p">:</span> <span class="n">ContinuousTimeUKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
         <span class="s2">"enkf"</span><span class="p">:</span> <span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span>
             <span class="n">n_particles</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
             <span class="n">perturb_measurements</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="n">inflation_delta</span><span class="o">=</span><span class="mf">0.00</span><span class="p">,</span>
             <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">),</span>
-        <span class="s2">"dpf"</span><span class="p">:</span> <span class="n">ContinuousTimeDPFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
-        <span class="s2">"dekf"</span><span class="p">:</span> <span class="n">EKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="s2">"dpf"</span><span class="p">:</span> <span class="n">ContinuousTimeDPFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"dekf"</span><span class="p">:</span> <span class="n">EKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
         <span class="s2">"denkf"</span><span class="p">:</span> <span class="n">EnKFConfig</span><span class="p">(</span>
             <span class="n">n_particles</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
             <span class="n">perturb_measurements</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="n">inflation_delta</span><span class="o">=</span><span class="mf">0.00</span><span class="p">,</span>
             <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">),</span>
-        <span class="s2">"ddpf"</span><span class="p">:</span> <span class="n">PFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="s2">"ddpf"</span><span class="p">:</span> <span class="n">PFConfig</span><span class="p">(</span><span class="n">n_particles</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
     <span class="p">}[</span><span class="n">filter_type</span><span class="p">]</span>
     <span class="n">use_discretizer</span> <span class="o">=</span> <span class="n">filter_type</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"dekf"</span><span class="p">,</span> <span class="s2">"denkf"</span><span class="p">,</span> <span class="s2">"ddpf"</span><span class="p">}</span>
 
@@ -7164,24 +7166,26 @@ alpha_grid = jnp.linspace(alpha_min, alpha_max, n_grid)
 def make_model(filter_type):
     """Build data-conditioned model with either a CD filter or D filter."""
     config = {
-        "kf": ContinuousTimeKFConfig(warn=False),
-        "ekf": ContinuousTimeEKFConfig(warn=False),
-        "ukf": ContinuousTimeUKFConfig(warn=False),
+        "kf": ContinuousTimeKFConfig(warn=False, record_marginal_loglik=True),
+        "ekf": ContinuousTimeEKFConfig(warn=False, record_marginal_loglik=True),
+        "ukf": ContinuousTimeUKFConfig(warn=False, record_marginal_loglik=True),
         "enkf": ContinuousTimeEnKFConfig(
             n_particles=100,
             perturb_measurements=True,
             inflation_delta=0.00,
             warn=False,
+            record_marginal_loglik=True,
         ),
-        "dpf": ContinuousTimeDPFConfig(n_particles=500, warn=False),
-        "dekf": EKFConfig(warn=False),
+        "dpf": ContinuousTimeDPFConfig(n_particles=500, warn=False, record_marginal_loglik=True),
+        "dekf": EKFConfig(warn=False, record_marginal_loglik=True),
         "denkf": EnKFConfig(
             n_particles=100,
             perturb_measurements=True,
             inflation_delta=0.00,
             warn=False,
+            record_marginal_loglik=True,
         ),
-        "ddpf": PFConfig(n_particles=500, warn=False),
+        "ddpf": PFConfig(n_particles=500, warn=False, record_marginal_loglik=True),
     }[filter_type]
     use_discretizer = filter_type in {"dekf", "denkf", "ddpf"}
 

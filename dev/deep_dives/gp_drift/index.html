@@ -7678,6 +7678,7 @@ plt.show()</div>
         <span class="n">diffeqsolve_max_steps</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
         <span class="n">diffeqsolve_dt0</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
         <span class="n">record_filtered_states_cov_diag</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 <span class="p">):</span>
     <span class="n">predictive_true</span> <span class="o">=</span> <span class="n">Predictive</span><span class="p">(</span>
@@ -7727,6 +7728,7 @@ with Filter(
         diffeqsolve_max_steps=200,
         diffeqsolve_dt0=0.01,
         record_filtered_states_cov_diag=True,
+        record_marginal_loglik=True,
     )
 ):
     predictive_true = Predictive(
@@ -7822,7 +7824,7 @@ plt.show()</div>
         <span class="n">n_particles</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span>
         <span class="n">diffeqsolve_max_steps</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
         <span class="n">diffeqsolve_dt0</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
-        <span class="n">record_filtered_states_cov_diag</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>  <span class="c1"># Only collect parameters during MCMC.</span>
     <span class="p">)</span>
 <span class="p">):</span>
     <span class="n">nuts_kernel</span> <span class="o">=</span> <span class="n">NUTS</span><span class="p">(</span>
@@ -7844,7 +7846,7 @@ plt.show()</div>
         n_particles=25,
         diffeqsolve_max_steps=200,
         diffeqsolve_dt0=0.01,
-        record_filtered_states_cov_diag=True,
+        record_max_elems=0,  # Only collect parameters during MCMC.
     )
 ):
     nuts_kernel = NUTS(
@@ -8135,6 +8137,7 @@ Number of divergences: 0
         <span class="n">diffeqsolve_max_steps</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
         <span class="n">diffeqsolve_dt0</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
         <span class="n">record_filtered_states_cov_diag</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
 <span class="p">):</span>
     <span class="n">predictive_nuts_mean</span> <span class="o">=</span> <span class="n">Predictive</span><span class="p">(</span>
@@ -8198,6 +8201,7 @@ with Filter(
         diffeqsolve_max_steps=200,
         diffeqsolve_dt0=0.01,
         record_filtered_states_cov_diag=True,
+        record_marginal_loglik=True,
     )
 ):
     predictive_nuts_mean = Predictive(

@@ -7477,7 +7477,7 @@ plt.show()</div>
     <span class="k">with</span> <span class="n">Smoother</span><span class="p">(</span>
         <span class="n">smoother_config</span><span class="o">=</span><span class="n">KFSmootherConfig</span><span class="p">(</span>
             <span class="n">filter_source</span><span class="o">=</span><span class="s2">"cd_dynamax"</span><span class="p">,</span>
-            <span class="n">record_smoothed_states_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>  <span class="c1"># Only collect parameters during MCMC.</span>
         <span class="p">)</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">local_trend_model</span><span class="p">(</span><span class="n">obs_times</span><span class="o">=</span><span class="n">obs_times</span><span class="p">,</span> <span class="n">obs_values</span><span class="o">=</span><span class="n">obs_values</span><span class="p">)</span>
@@ -7492,7 +7492,7 @@ plt.show()</div>
     with Smoother(
         smoother_config=KFSmootherConfig(
             filter_source="cd_dynamax",
-            record_smoothed_states_mean=True,
+            record_max_elems=0,  # Only collect parameters during MCMC.
         )
     ):
         return local_trend_model(obs_times=obs_times, obs_values=obs_values)

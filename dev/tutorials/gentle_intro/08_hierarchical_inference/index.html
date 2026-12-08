@@ -7281,7 +7281,7 @@ plt.show()</div>
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">conditioned_hierarchical_ou_model</span><span class="p">():</span>
-    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">)):</span>
+    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span>
         <span class="k">return</span> <span class="n">hierarchical_ou_model</span><span class="p">(</span>
             <span class="n">N_trajectories</span><span class="o">=</span><span class="n">N_trajectories</span><span class="p">,</span>
             <span class="n">obs_times</span><span class="o">=</span><span class="n">obs_times</span><span class="p">,</span>
@@ -7294,7 +7294,7 @@ plt.show()</div>
 <span class="n">posterior</span> <span class="o">=</span> <span class="n">mcmc</span><span class="o">.</span><span class="n">get_samples</span><span class="p">()</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-6">def conditioned_hierarchical_ou_model():
-    with dsx.Filter(dsx.configs.ContinuousTimeKFConfig(warn=False)):
+    with dsx.Filter(dsx.configs.ContinuousTimeKFConfig(warn=False, record_max_elems=0)):
         return hierarchical_ou_model(
             N_trajectories=N_trajectories,
             obs_times=obs_times,
@@ -7620,7 +7620,7 @@ plt.show()</div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dynestyx</span><span class="w"> </span><span class="kn">import</span> <span class="n">Discretizer</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">conditioned_hierarchical_ou_model</span><span class="p">():</span>
-    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">EKFConfig</span><span class="p">()):</span>
+    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">EKFConfig</span><span class="p">(</span><span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span>
         <span class="k">with</span> <span class="n">Discretizer</span><span class="p">():</span>
             <span class="k">return</span> <span class="n">hierarchical_ou_model</span><span class="p">(</span>
                 <span class="n">N_trajectories</span><span class="o">=</span><span class="n">N_trajectories</span><span class="p">,</span>
@@ -7636,7 +7636,7 @@ plt.show()</div>
 <div class="clipboard-copy-txt" id="cell-10">from dynestyx import Discretizer
 
 def conditioned_hierarchical_ou_model():
-    with dsx.Filter(dsx.configs.EKFConfig()):
+    with dsx.Filter(dsx.configs.EKFConfig(record_max_elems=0)):
         with Discretizer():
             return hierarchical_ou_model(
                 N_trajectories=N_trajectories,

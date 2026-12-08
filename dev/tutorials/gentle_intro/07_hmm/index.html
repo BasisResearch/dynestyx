@@ -7009,7 +7009,7 @@ plot_hmm_states_and_observations(
 
 <span class="n">mcmc_key</span> <span class="o">=</span> <span class="n">jr</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
-<span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">HMMConfig</span><span class="p">()):</span>
+<span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">HMMConfig</span><span class="p">(</span><span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span>
     <span class="n">nuts_kernel</span> <span class="o">=</span> <span class="n">NUTS</span><span class="p">(</span><span class="n">hmm_model</span><span class="p">)</span>
     <span class="n">mcmc</span> <span class="o">=</span> <span class="n">MCMC</span><span class="p">(</span>
         <span class="n">nuts_kernel</span><span class="p">,</span>
@@ -7025,7 +7025,7 @@ from dynestyx import Filter
 
 mcmc_key = jr.PRNGKey(0)
 
-with Filter(filter_config=dsx.configs.HMMConfig()):
+with Filter(filter_config=dsx.configs.HMMConfig(record_max_elems=0)):
     nuts_kernel = NUTS(hmm_model)
     mcmc = MCMC(
         nuts_kernel,

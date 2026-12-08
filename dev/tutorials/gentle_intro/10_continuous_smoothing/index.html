@@ -7516,7 +7516,7 @@ plt.show()</div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">smoothed_parameter_model</span><span class="p">():</span>
     <span class="k">with</span> <span class="n">Smoother</span><span class="p">(</span>
         <span class="n">smoother_config</span><span class="o">=</span><span class="n">ContinuousTimeKFSmootherConfig</span><span class="p">(</span>
-            <span class="n">record_smoothed_states_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>  <span class="c1"># Only collect parameters during MCMC.</span>
         <span class="p">)</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">continuous_lti_model</span><span class="p">(</span><span class="n">obs_times</span><span class="o">=</span><span class="n">obs_times</span><span class="p">,</span> <span class="n">obs_values</span><span class="o">=</span><span class="n">obs_values</span><span class="p">)</span>
@@ -7532,7 +7532,7 @@ plt.show()</div>
 <div class="clipboard-copy-txt" id="cell-9">def smoothed_parameter_model():
     with Smoother(
         smoother_config=ContinuousTimeKFSmootherConfig(
-            record_smoothed_states_mean=True,
+            record_max_elems=0,  # Only collect parameters during MCMC.
         )
     ):
         return continuous_lti_model(obs_times=obs_times, obs_values=obs_values)

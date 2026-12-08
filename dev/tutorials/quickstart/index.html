@@ -6982,7 +6982,7 @@ plt.show()</div>
 
 <span class="n">mcmc_key</span> <span class="o">=</span> <span class="n">jr</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
-<span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">():</span>
+<span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span>
     <span class="n">nuts_kernel</span> <span class="o">=</span> <span class="n">NUTS</span><span class="p">(</span><span class="n">continuous_time_lti_gaussian_model</span><span class="p">)</span>
     <span class="n">mcmc</span> <span class="o">=</span> <span class="n">MCMC</span><span class="p">(</span><span class="n">nuts_kernel</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">num_warmup</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
     <span class="n">mcmc</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">mcmc_key</span><span class="p">,</span> <span class="n">obs_times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span> <span class="n">obs_values</span><span class="o">=</span><span class="n">obs_values</span><span class="p">)</span>
@@ -6995,7 +6995,7 @@ obs_values = synthetic_samples["f_observations"][0,0]  # shape (T, obs_dim)
 
 mcmc_key = jr.PRNGKey(0)
 
-with dsx.Filter():
+with dsx.Filter(dsx.configs.ContinuousTimeEnKFConfig(record_max_elems=0)):
     nuts_kernel = NUTS(continuous_time_lti_gaussian_model)
     mcmc = MCMC(nuts_kernel, num_samples=100, num_warmup=100)
     mcmc.run(mcmc_key, obs_times=times, obs_values=obs_values)
@@ -7127,7 +7127,7 @@ plt.show()</div>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">marginal_loglik_at_rho</span><span class="p">(</span><span class="n">rho_value</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">obs_times</span><span class="p">,</span> <span class="n">obs_values</span><span class="p">):</span>
-    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">():</span>
+    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">)):</span>
         <span class="n">predictive</span> <span class="o">=</span> <span class="n">Predictive</span><span class="p">(</span>
             <span class="n">continuous_time_lti_gaussian_model</span><span class="p">,</span>
             <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"rho"</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">rho_value</span><span class="p">)},</span>
@@ -7161,7 +7161,7 @@ plt.show()</div>
 
 
 def marginal_loglik_at_rho(rho_value, *, obs_times, obs_values):
-    with dsx.Filter():
+    with dsx.Filter(dsx.configs.ContinuousTimeEnKFConfig(record_marginal_loglik=True)):
         predictive = Predictive(
             continuous_time_lti_gaussian_model,
             params={"rho": jnp.array(rho_value)},

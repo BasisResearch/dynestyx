@@ -6915,7 +6915,7 @@ plt.show()</div>
 
 <span class="c1"># Tells the model to marginalize over the latent states using a filter</span>
 <span class="c1"># Default is Ensemble Kalman Filter (EnKF) for SDEs with linear Gaussian observation model</span>
-<span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">)):</span> 
+<span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span> 
     <span class="c1"># Run NUTS with MCMC. The below is simple numpyro code.</span>
     <span class="n">mcmc</span> <span class="o">=</span> <span class="n">MCMC</span><span class="p">(</span><span class="n">NUTS</span><span class="p">(</span><span class="n">l63_model</span><span class="p">),</span> <span class="n">num_warmup</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
     <span class="n">mcmc</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">jr</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">obs_times</span><span class="o">=</span><span class="n">obs_times</span><span class="p">,</span> <span class="n">obs_values</span><span class="o">=</span><span class="n">obs_values</span><span class="p">)</span>
@@ -6927,7 +6927,7 @@ obs_values = observations
 
 # Tells the model to marginalize over the latent states using a filter
 # Default is Ensemble Kalman Filter (EnKF) for SDEs with linear Gaussian observation model
-with Filter(filter_config=dsx.configs.ContinuousTimeEnKFConfig(warn=False)): 
+with Filter(filter_config=dsx.configs.ContinuousTimeEnKFConfig(warn=False, record_max_elems=0)): 
     # Run NUTS with MCMC. The below is simple numpyro code.
     mcmc = MCMC(NUTS(l63_model), num_warmup=100, num_samples=100)
     mcmc.run(jr.PRNGKey(2), obs_times=obs_times, obs_values=obs_values)</div>

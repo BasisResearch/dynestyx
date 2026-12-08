@@ -6010,7 +6010,7 @@ to create an updated config.</p>
 <p>The <code>record_smoothed_*</code> fields let you save intermediate smoothing outputs
 into the NumPyro trace as <code>numpyro.deterministic</code> sites, making them
 accessible after inference (e.g. for plotting smoothed trajectories).
-<code>None</code> defers to the backend's default for that quantity.</p>
+For available fields, <code>None</code> applies the per-field size limit.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>
@@ -6097,15 +6097,30 @@ of the smoothing covariance when exposed by the backend.</p>
             </td>
           </tr>
           <tr class="doc-section-item">
+            <td><code><span title="dynestyx.configs.smoother.BaseSmootherConfig.record_marginal_loglik">record_marginal_loglik</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Return the marginal log likelihood as a
+deterministic site. The likelihood factor is always included.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
             <td><code><span title="dynestyx.configs.smoother.BaseSmootherConfig.record_max_elems">record_max_elems</span></code></td>
             <td>
                   <code><span title="int">int</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Hard cap on total scalar elements saved across
-all <code>record_*</code> sites. Prevents accidentally filling device memory
-for long sequences or large state spaces. Defaults to <code>100_000</code>.</p>
+                <p>Maximum elements per automatically recorded field
+per draw (default 100,000). For parameter-only MCMC, set this to 0.
+Returning smoother outputs can rerun the smoother for each retained draw.
+Explicit recording flags override the size limit. To recover outputs
+later, enable the desired fields and run NumPyro <code>Predictive</code> on
+all or a subset of the posterior parameter draws.</p>
               </div>
             </td>
           </tr>

@@ -7015,7 +7015,7 @@ print("True alpha:", float(true_params["alpha"]))</div>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">run_one</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">mcmc_config</span><span class="p">,</span> <span class="n">seed</span><span class="p">):</span>
-    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">KFConfig</span><span class="p">()):</span>
+    <span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">record_max_elems</span><span class="o">=</span><span class="mi">0</span><span class="p">)):</span>
         <span class="n">inference</span> <span class="o">=</span> <span class="n">MCMCInference</span><span class="p">(</span>
             <span class="n">mcmc_config</span><span class="o">=</span><span class="n">mcmc_config</span><span class="p">,</span>
             <span class="n">model</span><span class="o">=</span><span class="n">discrete_time_lti_simplified_model</span><span class="p">,</span>
@@ -7054,7 +7054,7 @@ print("True alpha:", float(true_params["alpha"]))</div>
 
 
 def run_one(name, mcmc_config, seed):
-    with dsx.Filter(filter_config=dsx.configs.KFConfig()):
+    with dsx.Filter(filter_config=dsx.configs.KFConfig(record_max_elems=0)):
         inference = MCMCInference(
             mcmc_config=mcmc_config,
             model=discrete_time_lti_simplified_model,

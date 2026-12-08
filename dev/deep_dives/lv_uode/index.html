@@ -7295,7 +7295,7 @@ plt.show()</div>
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">true_model_with_filter</span><span class="p">(</span><span class="n">obs_times</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">obs_values</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-    <span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">()):</span>
+    <span class="k">with</span> <span class="n">Filter</span><span class="p">(</span><span class="n">filter_config</span><span class="o">=</span><span class="n">dsx</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">ContinuousTimeEnKFConfig</span><span class="p">(</span><span class="n">record_marginal_loglik</span><span class="o">=</span><span class="kc">True</span><span class="p">)):</span>
         <span class="k">return</span> <span class="n">model_with_true_drift</span><span class="p">(</span><span class="n">obs_times</span><span class="o">=</span><span class="n">obs_times</span><span class="p">,</span> <span class="n">obs_values</span><span class="o">=</span><span class="n">obs_values</span><span class="p">)</span>
 
 
@@ -7312,7 +7312,7 @@ plt.show()</div>
 <div class="clipboard-copy-txt" id="cell-6">
 
 def true_model_with_filter(obs_times=None, obs_values=None):
-    with Filter(filter_config=dsx.configs.ContinuousTimeEnKFConfig()):
+    with Filter(filter_config=dsx.configs.ContinuousTimeEnKFConfig(record_marginal_loglik=True)):
         return model_with_true_drift(obs_times=obs_times, obs_values=obs_values)
 
 

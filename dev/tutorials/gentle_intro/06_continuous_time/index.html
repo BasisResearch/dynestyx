@@ -7043,6 +7043,7 @@ plt.show()</div>
 <span class="n">MCMC_SEED</span> <span class="o">=</span> <span class="mi">1</span>
 
 <span class="n">common_filter_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"record_max_elems"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
     <span class="s2">"n_particles"</span><span class="p">:</span> <span class="n">N_ENSEMBLE</span><span class="p">,</span>
     <span class="s2">"crn_seed"</span><span class="p">:</span> <span class="n">jr</span><span class="o">.</span><span class="n">PRNGKey</span><span class="p">(</span><span class="n">FILTER_SEED</span><span class="p">),</span>
     <span class="s2">"perturb_measurements"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
@@ -7091,6 +7092,7 @@ FILTER_SEED = 0
 MCMC_SEED = 1
 
 common_filter_kwargs = {
+    "record_max_elems": 0,
     "n_particles": N_ENSEMBLE,
     "crn_seed": jr.PRNGKey(FILTER_SEED),
     "perturb_measurements": True,

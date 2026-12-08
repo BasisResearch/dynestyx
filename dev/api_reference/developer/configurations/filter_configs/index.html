@@ -6222,8 +6222,8 @@ to create an updated config; nested objects such as dictionaries are not
 recursively frozen.</p>
 <p>The <code>record_*</code> fields let you save intermediate filtering outputs into the
 NumPyro trace as <code>numpyro.deterministic</code> sites, making them accessible
-after inference (e.g. for plotting filtered trajectories).  <code>None</code> defers
-to the backend's default for that quantity.</p>
+after inference (e.g. for plotting filtered trajectories).  For available fields,
+<code>None</code> applies the per-field size limit.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>
@@ -6326,39 +6326,51 @@ trace. Defaults to <code>True</code>.</p>
           <tr class="doc-section-item">
             <td><code><span title="dynestyx.configs.filters.BaseFilterConfig.record_predicted_observations_mean">record_predicted_observations_mean</span></code></td>
             <td>
-                  <code><span title="bool">bool</span></code>
+                  <code><span title="bool">bool</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
                 <p>Save the one-step-ahead
 predicted observation mean at each observation time, before
-conditioning on that observation. Defaults to <code>True</code>.</p>
+conditioning on that observation. Defaults to the size limit.</p>
               </div>
             </td>
           </tr>
           <tr class="doc-section-item">
             <td><code><span title="dynestyx.configs.filters.BaseFilterConfig.record_predicted_observations_cov">record_predicted_observations_cov</span></code></td>
             <td>
-                  <code><span title="bool">bool</span></code>
+                  <code><span title="bool">bool</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
                 <p>Save the backend predicted
 observation covariance before observation noise is added. Defaults
-to <code>True</code>.</p>
+to the size limit.</p>
               </div>
             </td>
           </tr>
           <tr class="doc-section-item">
             <td><code><span title="dynestyx.configs.filters.BaseFilterConfig.record_predicted_observations_ensemble">record_predicted_observations_ensemble</span></code></td>
             <td>
-                  <code><span title="bool">bool</span></code>
+                  <code><span title="bool">bool</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
                 <p>Save the backend
 predicted observation ensemble before observation noise is added
-(ensemble filters only). Defaults to <code>True</code> when available.</p>
+(ensemble filters only). Defaults to the size limit.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="dynestyx.configs.filters.BaseFilterConfig.record_marginal_loglik">record_marginal_loglik</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Return the marginal log likelihood as a
+deterministic site. The likelihood factor is always included.</p>
               </div>
             </td>
           </tr>
@@ -6369,9 +6381,12 @@ predicted observation ensemble before observation noise is added
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Hard cap on total scalar elements saved across
-all <code>record_*</code> sites. Prevents accidentally filling device memory
-for long sequences or large state spaces. Defaults to <code>100_000</code>.</p>
+                <p>Maximum elements per automatically recorded field
+per draw (default 100,000). For parameter-only MCMC, set this to 0.
+Returning filter outputs can rerun the filter for each retained draw.
+Explicit recording flags override the size limit. To recover outputs
+later, enable the desired fields and run NumPyro <code>Predictive</code> on
+all or a subset of the posterior parameter draws.</p>
               </div>
             </td>
           </tr>
