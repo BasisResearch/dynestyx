@@ -95,9 +95,9 @@ def test_filter_simulator_sde_explicit(source):
     assert_trace_sites_exist_and_field_all_finite(
         tr,
         "f_filtered_states_mean",
-        "f_marginal_loglik",
         where="explicit SDE filter trace",
     )
+    assert_finite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 def test_filter_simulator_ode_explicit():
@@ -110,9 +110,9 @@ def test_filter_simulator_ode_explicit():
     assert_trace_sites_exist_and_field_all_finite(
         tr,
         "f_filtered_states_mean",
-        "f_marginal_loglik",
         where="explicit ODE filter trace",
     )
+    assert_finite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 @pytest.mark.parametrize("source", ["diffrax", "em_scan"])

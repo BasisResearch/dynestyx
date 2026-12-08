@@ -272,7 +272,7 @@ def test_discretized_gaussian_transition_ekf_cuthbert_smoke():
             with trace() as tr, seed(rng_seed=1):
                 model()
 
-    assert "f_marginal_loglik" in tr
+    assert "f_marginal_log_likelihood" in tr
 
 
 def test_automatic_routing():
