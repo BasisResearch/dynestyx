@@ -17,7 +17,11 @@ larger_ensemble = replace(config, n_particles=100)
 Replacement reruns configuration validation and leaves the original unchanged.
 Nested objects such as `extra_filter_kwargs` dictionaries are not recursively frozen.
 
-`include_predicted_observations` controls whether supported backend predictive-observation outputs are collected into `ConditionedResult` and defaults to `True`. The shared `record_predicted_observations_*` fields independently control whether available means, covariances, or ensembles are recorded to the NumPyro trace; they also default to `True`. Observation scoring is configured on the separate `Evaluation` handler.
+`include_predicted_observations` controls whether supported backend predictive-observation outputs are collected into `ConditionedResult` and defaults to `True`. The shared `record_predicted_observations_*` fields independently control whether available means, covariances, or ensembles are recorded to the NumPyro trace. They default to `None` and follow `record_max_elems`. Observation scoring is configured on the separate `Evaluation` handler.
+
+For parameter-only MCMC, set `record_max_elems=0` to skip automatically recorded filter outputs. Collecting those outputs can rerun the filter for every retained draw. Explicit `record_*=True` settings override the size limit. To recover outputs later, enable the desired fields and run NumPyro `Predictive` on the posterior parameter draws or a subset of them.
+
+The marginal likelihood always contributes to inference. To also return it as a named `*_marginal_loglik` site, set `record_marginal_loglik=True`.
 
 ## Available filter configurations
 
