@@ -191,7 +191,7 @@ def test_cuthbert_gaussian_discrete_time_missing_observation_support_matrix(
 
     state_mean = tr[mean_site]["value"]
     assert state_mean.shape == true_states.shape
-    assert not jnp.isnan(tr["f_marginal_loglik"]["value"])
+    assert not jnp.isnan(tr["f_marginal_log_likelihood"]["fn"].log_factor)
     assert not jnp.isnan(state_mean).any()
 
 

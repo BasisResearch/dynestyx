@@ -47,6 +47,7 @@ nav:
         - Optimizing a controller: tutorials/control/control_optimization.ipynb
         - MPPI-inspired model-predictive control: tutorials/control/mpc_demo.ipynb
     - State Space Models:
+      - Particle MCMC for an influenza outbreak: tutorials/state_space_models/particle_mcmc_influenza.ipynb
       - Linear Gaussian SSMs:
         - Tracking an object with a Kalman filter: tutorials/state_space_models/kf_tracking.ipynb
         - Online linear regression with a Kalman filter: tutorials/state_space_models/kf_linreg.ipynb

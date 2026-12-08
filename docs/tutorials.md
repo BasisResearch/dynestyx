@@ -13,6 +13,12 @@ Welcome to the `dynestyx` examples page
 
 <div class="grid cards" markdown>
 
+-   ![Daily influenza cases above four MCMC traces and a posterior histogram for the duration of temporary immunity](assets/gallery/particle_mcmc_influenza.png)
+
+    **[Particle MCMC for an influenza outbreak](tutorials/state_space_models/particle_mcmc_influenza.ipynb)**
+
+    Particle MCMC for epidemiology, adapted from the MFIIDD online course’s Julia example.
+
 -   ![Latent trajectory above observed Poisson counts and their expected rate](assets/gallery/sde_non_gaussian_observations.png)
 
     **[SDEs with non-Gaussian observations](tutorials/sde_non_gaussian_observations.ipynb)**

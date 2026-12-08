@@ -451,7 +451,7 @@ def test_cuthbert_kf_mixed_constant_callable_combinations(case):
         with Filter(filter_config=KFConfig(filter_source="cuthbert")):
             model()
 
-    marginal_loglik = tr["f_marginal_loglik"]["value"]
+    marginal_loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert jnp.ndim(marginal_loglik) == 0
     assert jnp.isfinite(marginal_loglik)
     filtered_means = tr["f_filtered_states_mean"]["value"]
@@ -611,7 +611,7 @@ def test_plate_cuthbert_kf_with_shared_callable_cov_smoke():
         with Filter(filter_config=KFConfig(filter_source="cuthbert")):
             model()
 
-    marginal_loglik = tr["f_marginal_loglik"]["value"]
+    marginal_loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert marginal_loglik.shape == (n_members,)
     assert jnp.isfinite(marginal_loglik).all()
 
