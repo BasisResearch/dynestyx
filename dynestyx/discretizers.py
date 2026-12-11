@@ -10,16 +10,17 @@ from dynestyx.configs.discretizer import (
     BaseDiscretizerConfig,
     DiffraxSampleConfig,
     DiscretizerConfig,
+    EMScanSampleConfig,
     EulerMaruyamaConfig,
     ExactAffineConfig,
     LocalLinearizationConfig,
     MeanTrajectoryLinearizationConfig,
     ODEFlowConfig,
 )
-from dynestyx.discretization.diffrax_sample import _DiffraxSampleStateEvolution
 from dynestyx.discretization.exact_affine import _ExactAffineStateEvolution
 from dynestyx.discretization.gaussian import _ConfiguredGaussianStateEvolution
 from dynestyx.discretization.ode_flow import ode_flow_state_evolution
+from dynestyx.discretization.sampled_sde import _SampledSDEStateEvolution
 from dynestyx.handlers import (
     HandlesSelf,
     _condition_intp,
@@ -88,8 +89,8 @@ def discretize_state_evolution(
             cte,
             covariance_jitter=resolved.covariance_jitter,
         )
-    if isinstance(resolved, DiffraxSampleConfig):
-        return _DiffraxSampleStateEvolution(cte, resolved)
+    if isinstance(resolved, (DiffraxSampleConfig, EMScanSampleConfig)):
+        return _SampledSDEStateEvolution(cte, resolved)
     if isinstance(
         resolved,
         (
@@ -247,6 +248,7 @@ __all__ = [
     "DiffraxSampleConfig",
     "Discretizer",
     "DiscretizerConfig",
+    "EMScanSampleConfig",
     "EulerMaruyamaConfig",
     "ExactAffineConfig",
     "LocalLinearizationConfig",
