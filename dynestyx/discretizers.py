@@ -48,7 +48,7 @@ def _automatic_discretizer_config(
         and not callable(cte.diffusion.coefficient)
     ):
         return ExactAffineConfig()
-    return EulerMaruyamaConfig()
+    return EulerMaruyamaConfig(covariance_jitter=1e-6)
 
 
 def discretize_state_evolution(

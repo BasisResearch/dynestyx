@@ -26,6 +26,10 @@ class BaseMCMCConfig:
             Supported values are `"numpyro"` and `"blackjax"`.
         init_strategy (callable): NumPyro initialization strategy used when
             constructing unconstrained initial parameters.
+        postprocess_batch_size (int): Maximum number of posterior draws
+            BlackJAX postprocesses together within a chain. Must be positive.
+        verbose (bool): Report phase timings and show the NumPyro progress bar.
+            Defaults to True.
     """
 
     num_samples: int
@@ -33,6 +37,15 @@ class BaseMCMCConfig:
     num_chains: int
     mcmc_source: MCMCSource
     init_strategy: Callable = init_to_sample
+    postprocess_batch_size: int = dataclasses.field(default=128, kw_only=True)
+    verbose: bool = dataclasses.field(default=True, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.postprocess_batch_size, int)
+            or self.postprocess_batch_size < 1
+        ):
+            raise ValueError("postprocess_batch_size must be a positive integer")
 
 
 @dataclasses.dataclass
@@ -66,6 +79,7 @@ class NUTSConfig(BaseMCMCConfig):
     target_acceptance_rate: float = 0.8
 
     def __post_init__(self) -> None:
+        super().__post_init__()
         if not 0.0 < self.target_acceptance_rate < 1.0:
             raise ValueError("target_acceptance_rate must be between 0 and 1")
 
@@ -80,6 +94,7 @@ class _BaseAdaptiveRandomWalkConfig(BaseMCMCConfig):
     adaptation_rate: float = 0.5
 
     def __post_init__(self) -> None:
+        super().__post_init__()
         if self.mcmc_source != "blackjax":
             raise ValueError(
                 f"{type(self).__name__} only supports mcmc_source='blackjax'"

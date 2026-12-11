@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dynestyx"
-version = "0.9.0"
+version = "0.10.0"
 description = "Probabilistic programming for dynamical systems; support for NumPyro, continuous & discrete-time systems, stochastic & deterministic processes."
 readme = "README.md"
 license = "Apache-2.0"
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.12,<3.15"
 authors = [
     { name = "Basis" },
 ]
@@ -28,11 +28,12 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
     "effectful>=0.4.0",
-    "cuthbert>=0.1.1",
-    "cuthbertlib>=0.1.1",
+    "cuthbert>=0.1.2",
+    "cuthbertlib>=0.1.2",
     "cd-dynamax>=0.4.3",
     "matplotlib>=3.10.7",
     # numpyro<0.21.0 fails to import against jax>=0.10 (removed xla_pmap_p);

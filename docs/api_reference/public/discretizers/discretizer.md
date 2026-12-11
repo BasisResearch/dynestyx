@@ -83,7 +83,8 @@ With no configuration, the method is chosen as follows:
   produce a Gaussian transition centered at the numerical flow endpoint.
 - Models with an `AffineDrift`, constant diffusion, and no potential are
   discretized exactly.
-- Other SDE models use Euler--Maruyama discretization.
+- Other SDE models use `EulerMaruyamaConfig(covariance_jitter=1e-6)`.
+  Pass `EulerMaruyamaConfig()` explicitly for zero jitter.
 
 An explicit `dsx.configs.ODEFlowConfig()` defaults to zero jitter and
 produces a Delta transition. To customize the solver, pass a
