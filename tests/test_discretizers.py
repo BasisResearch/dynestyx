@@ -287,7 +287,7 @@ def test_automatic_routing():
         LinearGaussianStateEvolution,
     )
     sde = dsx.StochasticContinuousTimeStateEvolution(
-        drift=lambda x, u, t: -x**3,
+        drift=lambda x, u, t: -(x**3),
         diffusion=FullDiffusion(jnp.array([[1.0], [0.0]])),
     )
     for config, jitter in [(None, 1e-6), (EulerMaruyamaConfig(1e-4), 1e-4)]:
