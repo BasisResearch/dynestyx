@@ -177,6 +177,12 @@ Welcome to the `dynestyx` examples page
 
     <!-- Thumbnail source: cell ee4d1279, output 3. Trimmed and padded. -->
 
+-   ![Weekly surveys of acceptance of recycled-plastic bottles: persistence of consumer attitudes learned over 156 weeks, and estimated acceptance in the last year](assets/gallery/recycled_bottle_acceptance.png)
+
+    **[Online estimation of consumer acceptance of recycled-plastic bottles](tutorials/state_space_models/recycled_bottle_acceptance.ipynb)**
+
+    <!-- Thumbnail source: cell sim-ekf, output 1. Trimmed and padded. -->
+
 </div>
 
 ### Deep Dives
