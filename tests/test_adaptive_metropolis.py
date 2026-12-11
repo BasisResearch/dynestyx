@@ -111,7 +111,12 @@ def test_nonfinite_densities_reject_but_finite_proposals_can_escape(invalid):
 @pytest.mark.parametrize("num_chains", [1, 2])
 def test_structured_constrained_samples_and_diagnostics(num_chains):
     def model(obs_times=None, obs_values=None, ctrl_times=None, ctrl_values=None):
-        numpyro.sample("a", dist.Normal(0.0, 1.0))
+        a = numpyro.sample("a", dist.Normal(0.0, 1.0))
+        # A dynamic integration loop supports density evaluation without reverse AD.
+        integrated = jax.lax.fori_loop(
+            0, obs_values[0].astype(int) + 1, lambda _, x: x + a, 0.0
+        )
+        numpyro.factor("likelihood", -0.5 * integrated**2)
         numpyro.sample("b", dist.LogNormal(jnp.zeros(2), 1.0).to_event(1))
 
     inference = MCMCInference(
