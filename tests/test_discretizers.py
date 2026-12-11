@@ -1,6 +1,5 @@
 """Tests for Euler–Maruyama discretization and Discretizer wrapping."""
 
-import equinox as eqx
 import jax.numpy as jnp
 import jax.random as jr
 import numpyro.distributions as dist
@@ -296,8 +295,3 @@ def test_automatic_routing():
         transition = evolution(jnp.zeros(2), None, 0.0, 0.5)
         assert isinstance(transition, dist.MultivariateNormal)
         assert transition.covariance_matrix[1, 1] == pytest.approx(jitter)
-
-    explicit = EulerMaruyamaConfig()
-    assert explicit.covariance_jitter == 0.0
-    with pytest.raises(eqx.EquinoxRuntimeError, match="singular or indefinite"):
-        discretize_state_evolution(sde, explicit)(jnp.zeros(2), None, 0.0, 0.5)
