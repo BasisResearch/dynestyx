@@ -138,13 +138,16 @@ def euler_maruyama_integrate_state_to_time(
         x_init: Initial state.
         t_init: Initial time as a scalar JAX array.
         key_init: Initial PRNG key.
-        t_target: Target end time as a scalar JAX array.
+        t_target: Target end time as a scalar JAX array, strictly after `t_init`.
         dt0: Maximum EM substep size as a scalar JAX array.
         control_path_eval: Optional control evaluator `u(t)`.
 
     Returns:
         Tuple `(x_out, t_out, key_out)` at integration end.
     """
+    t_target = eqx.error_if(
+        t_target, t_target <= t_init, "EM integration requires t_target > t_init."
+    )
     dt0 = eqx.error_if(
         dt0, dt0 <= 0, f"EM integration requires dt0 > 0, got dt0={dt0!r}."
     )

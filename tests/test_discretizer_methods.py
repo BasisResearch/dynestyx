@@ -18,6 +18,7 @@ from dynestyx.configs.simulator import (
 from dynestyx.discretizers import (
     DiffraxSampleConfig,
     Discretizer,
+    EMScanSampleConfig,
     ExactAffineConfig,
     LocalLinearizationConfig,
     MeanTrajectoryLinearizationConfig,
@@ -38,6 +39,7 @@ from dynestyx.models import (
     LinearGaussianObservation,
     StochasticContinuousTimeStateEvolution,
 )
+from dynestyx.solvers import solve_sde_state_path
 from tests.test_utils import assert_finite
 
 
@@ -486,10 +488,11 @@ def test_mean_trajectory_linearization_runs_for_nonlinear_sde():
     assert jnp.all(jnp.isfinite(transition.covariance_matrix))
 
 
-def test_diffrax_sample_transition_samples_but_has_no_density():
+@pytest.mark.parametrize("config", [_diffrax_config(), EMScanSampleConfig(dt0=0.01)])
+def test_sample_transition_samples_but_has_no_density(config):
     transition = discretize_state_evolution(
         _nonlinear_model().state_evolution,
-        _diffrax_config(),
+        config,
     )(jnp.array([0.0]), None, 0.0, 0.05)
 
     first = transition.sample(jr.PRNGKey(1))
@@ -547,3 +550,64 @@ def test_diffrax_sample_transition_runs_sample_based_filters(filter_config):
                 model(jnp.array([0.0, 0.02]), jnp.zeros((2, 1)))
 
     assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
+
+
+def test_em_scan_matches_simulator_with_held_control_and_partial_step():
+    model = dsx.LTI_continuous(
+        A=jnp.zeros((1, 1)),
+        B=jnp.ones((1, 1)),
+        L=jnp.array([[0.4]]),
+        H=jnp.ones((1, 1)),
+        R=jnp.eye(1),
+    )
+    dt0 = 0.25
+    # Two full steps and a final eighth of a time unit.
+    t0, t1 = 1.0, 1.625
+    x, u = jnp.array([0.3]), jnp.array([2.0])
+    key = jr.PRNGKey(4)
+    evolution = dsx.discretize_dynamics(
+        model, EMScanSampleConfig(dt0=dt0)
+    ).state_evolution
+    endpoint = evolution(x, u, t0, t1).sample(key)
+    reference = solve_sde_state_path(
+        model,
+        source="em_scan",
+        initial_state=x,
+        t0=t0,
+        path_times=jnp.array([t1]),
+        diffeqsolve_settings={"dt0": dt0},
+        key=key,
+        ctrl_times=jnp.array([t0]),
+        ctrl_values=u[None, :],
+    )
+    assert jnp.allclose(endpoint, reference[0])
+    uncontrolled = evolution(x, jnp.zeros_like(u), t0, t1).sample(key)
+    assert jnp.allclose(endpoint - uncontrolled, (t1 - t0) * u)
+
+
+def test_em_scan_sparse_enkf_likelihood_forward_gradient():
+    config = EnKFConfig(n_particles=8, crn_seed=jr.PRNGKey(3), record_max_elems=0)
+    times = jnp.array([0.0, 0.625, 1.5])
+    observations = jnp.array([[0.1], [0.7], [1.2]])
+
+    def loglik(drift_bias):
+        model = dsx.LTI_continuous(
+            A=jnp.array([[-0.4]]),
+            b=jnp.array([drift_bias]),
+            L=jnp.array([[0.3]]),
+            H=jnp.ones((1, 1)),
+            R=jnp.eye(1),
+        )
+        with Filter(config):
+            with Discretizer(EMScanSampleConfig(dt0=0.25)):
+                with trace() as tr, seed(rng_seed=2):
+                    dsx.sample("f", model, obs_times=times, obs_values=observations)
+        return tr["f_marginal_log_likelihood"]["fn"].log_factor
+
+    bias, step = 0.25, 0.01
+    value = jax.jit(loglik)
+    gradient = jax.jit(jax.jacfwd(loglik))(bias)
+    reference = (value(bias + step) - value(bias - step)) / (2 * step)
+    assert jnp.isfinite(value(bias))
+    assert jnp.abs(reference) > 1e-3
+    assert jnp.allclose(gradient, reference, rtol=2e-3, atol=1e-4)

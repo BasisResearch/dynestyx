@@ -8,6 +8,7 @@ Discretizer configs specify the discretization method used by a `Discretizer` ha
 |---|---|---|---|---|
 | `ODEFlowConfig` | Deterministic ODE | Delta or independent Normal density and samples | Numerical ODE solve | Accurate numerical flow; optional jitter changes the deterministic model |
 | `EulerMaruyamaConfig` | General drift and diffusion | Gaussian density and samples | One drift and diffusion evaluation | Very cheap, inacurate over long discretization intervals |
+| `EMScanSampleConfig` | General drift and diffusion | Samples only | Euler–Maruyama substeps of at most `dt0` | Supports forward-mode differentiation |
 | `ExactAffineConfig` | Affine drift, constant additive diffusion, no potential | Exact linear-Gaussian density and samples | Matrix exponentials | Only applicable to `AffineDrift` |
 | `LocalLinearizationConfig` | Nonlinear drift, constant additive diffusion | Gaussian density and samples | Jacobian and matrix exponentials | Captures local stiffness; relinearizes at every state |
 | `MeanTrajectoryLinearizationConfig` | General differentiable drift and diffusion | Gaussian density and samples | Joint mean/covariance ODE with Jacobians | Tracks the within-interval trajectory |
@@ -24,6 +25,7 @@ See [Comparing SDE discretization methods on Lorenz–63](../../../deep_dives/sd
         - DiscretizerConfig
         - ODEFlowConfig
         - EulerMaruyamaConfig
+        - EMScanSampleConfig
         - ExactAffineConfig
         - LocalLinearizationConfig
         - MeanTrajectoryLinearizationConfig
