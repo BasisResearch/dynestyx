@@ -5983,7 +5983,8 @@ For missing observations, use <a href="../../models/core/observation_model/#mask
   produce a Gaussian transition centered at the numerical flow endpoint.</li>
 <li>Models with an <code>AffineDrift</code>, constant diffusion, and no potential are
   discretized exactly.</li>
-<li>Other SDE models use Euler--Maruyama discretization.</li>
+<li>Other SDE models use <code>EulerMaruyamaConfig(covariance_jitter=1e-6)</code>.
+  Pass <code>EulerMaruyamaConfig()</code> explicitly for zero jitter.</li>
 </ul>
 <p>An explicit <code>dsx.configs.ODEFlowConfig()</code> defaults to zero jitter and
 produces a Delta transition. To customize the solver, pass a
