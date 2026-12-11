@@ -104,8 +104,7 @@ class EulerMaruyamaConfig(BaseDiscretizerConfig):
     Attributes:
         covariance_jitter (float): Nonnegative \(\epsilon\) added to the
             transition covariance as \(\epsilon I\). Defaults to `0.0`.
-            Positive jitter changes the stochastic model and should be chosen
-            explicitly rather than treated as an invisible numerical fix.
+            Automatic Euler--Maruyama selection uses `1e-6`.
 
     ??? note "Algorithm Reference"
         - Särkkä, S., & Solin, A. (2019). *Applied Stochastic Differential
