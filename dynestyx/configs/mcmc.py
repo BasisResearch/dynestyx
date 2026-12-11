@@ -49,7 +49,19 @@ class BaseMCMCConfig:
 
 
 @dataclasses.dataclass
-class HMCConfig(BaseMCMCConfig):
+class _BaseHamiltonianConfig(BaseMCMCConfig):
+    forward_mode_differentiation: bool = dataclasses.field(default=False, kw_only=True)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.forward_mode_differentiation and self.mcmc_source == "blackjax":
+            raise ValueError(
+                "forward_mode_differentiation=True requires mcmc_source='numpyro'"
+            )
+
+
+@dataclasses.dataclass
+class HMCConfig(_BaseHamiltonianConfig):
     """Hamiltonian Monte Carlo (HMC) configuration.
 
     Attributes:
@@ -60,6 +72,9 @@ class HMCConfig(BaseMCMCConfig):
             Defaults to ``True``. Set to ``False`` to use a fixed ``step_size``
             and identity mass matrix (useful when warmup is expensive or the
             step size is known in advance).
+        forward_mode_differentiation (bool): Use forward-mode derivatives during
+            initialization and sampling, for example with dynamic JAX loops.
+            Defaults to False (reverse mode). True requires the NumPyro backend.
     """
 
     step_size: float = 1e-2
@@ -68,12 +83,15 @@ class HMCConfig(BaseMCMCConfig):
 
 
 @dataclasses.dataclass
-class NUTSConfig(BaseMCMCConfig):
+class NUTSConfig(_BaseHamiltonianConfig):
     """No-U-Turn Sampler (NUTS) configuration.
 
     Attributes:
         target_acceptance_rate (float): Target acceptance probability used
             during warmup. Must lie strictly between zero and one.
+        forward_mode_differentiation (bool): Use forward-mode derivatives during
+            initialization and sampling, for example with dynamic JAX loops.
+            Defaults to False (reverse mode). True requires the NumPyro backend.
     """
 
     target_acceptance_rate: float = 0.8
