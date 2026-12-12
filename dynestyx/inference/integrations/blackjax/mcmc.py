@@ -30,8 +30,6 @@ from dynestyx.inference.integrations.blackjax.adaptive_mwg import (
     resolve_proposal_scale,
 )
 
-_GRADIENT_FREE_CONFIGS = (AdaptiveMetropolisConfig, AdaptiveMWGConfig)
-
 
 def _has_chain_axis(initial_positions, num_chains: int) -> bool:
     leaves = jax.tree_util.tree_leaves(initial_positions)
@@ -202,7 +200,7 @@ def run_blackjax_mcmc_with_diagnostics(
         model_args=model_args,
         model_kwargs=model_kwargs,
         init_strategy=mcmc_config.init_strategy,
-        validate_grad=not isinstance(mcmc_config, _GRADIENT_FREE_CONFIGS),
+        validate_grad=mcmc_config._requires_gradients,
     )
     initial_positions = init_params.z
     has_chain_axis = _has_chain_axis(initial_positions, mcmc_config.num_chains)
