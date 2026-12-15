@@ -143,7 +143,11 @@ def _numpyro_mcmc(
         started_at = perf_counter()
     else:
         started_at = None
-    mcmc.run(rng_key, *model_args, **model_kwargs)
+    try:
+        mcmc.run(rng_key, *model_args, **model_kwargs)
+    except (TypeError, ValueError) as error:
+        _add_diffrax_adjoint_hint(error, mcmc_config.forward_mode_differentiation)
+        raise
     diagnostics = {}
     if isinstance(mcmc_config, NUTSConfig):
         extra_fields = mcmc.get_extra_fields(group_by_chain=True)
@@ -159,6 +163,36 @@ def _numpyro_mcmc(
             flush=True,
         )
     return samples, diagnostics
+
+
+def _add_diffrax_adjoint_hint(
+    error: TypeError | ValueError, forward_mode: bool
+) -> None:
+    message = str(error)
+    if forward_mode:
+        if not (
+            isinstance(error, TypeError)
+            and "can't apply forward-mode autodiff (jvp) to a custom_vjp" in message
+        ):
+            return
+    elif not (
+        isinstance(error, ValueError)
+        and "Reverse-mode differentiation does not work for lax.while_loop" in message
+    ):
+        return
+
+    error.add_note(
+        f"NumPyro MCMC is running with forward_mode_differentiation={forward_mode}. "
+        "If your model differentiates through a Diffrax solve, check the solver's "
+        "adjoint setting.\n"
+        "  - True selects forward mode. Use diffrax.ForwardMode().\n"
+        "  - False selects reverse mode. Use diffrax.RecursiveCheckpointAdjoint() "
+        "(the Diffrax default).\n"
+        "  - diffrax.DirectAdjoint() supports both modes and can be substantially "
+        "slower.\n"
+        "For ODEFlowConfig (ODEs), set simulator_config.adjoint. "
+        "For DiffraxSampleConfig (SDEs), set sde_solver.adjoint."
+    )
 
 
 def _blackjax_mcmc(
