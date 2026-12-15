@@ -4862,6 +4862,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynestyx.configs.discretizer.EMScanSampleConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EMScanSampleConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dynestyx.configs.discretizer.ExactAffineConfig" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5961,6 +5972,13 @@
 <td>Very cheap, inacurate over long discretization intervals</td>
 </tr>
 <tr>
+<td><code>EMScanSampleConfig</code></td>
+<td>General drift and diffusion</td>
+<td>Samples only</td>
+<td>Euler–Maruyama substeps of at most <code>dt0</code></td>
+<td>Supports forward-mode differentiation</td>
+</tr>
+<tr>
 <td><code>ExactAffineConfig</code></td>
 <td>Affine drift, constant additive diffusion, no potential</td>
 <td>Exact linear-Gaussian density and samples</td>
@@ -6026,7 +6044,7 @@
 
 
 <h2 id="dynestyx.configs.discretizer.DiscretizerConfig" class="doc doc-heading">
-            <code class=" language-python"><span class="n">DiscretizerConfig</span> <span class="o">=</span> <span class="n">ODEFlowConfig</span> <span class="o">|</span> <span class="n">EulerMaruyamaConfig</span> <span class="o">|</span> <span class="n">ExactAffineConfig</span> <span class="o">|</span> <span class="n">LocalLinearizationConfig</span> <span class="o">|</span> <span class="n">MeanTrajectoryLinearizationConfig</span> <span class="o">|</span> <span class="n">DiffraxSampleConfig</span></code>
+            <code class=" language-python"><span class="n">DiscretizerConfig</span> <span class="o">=</span> <span class="n">ODEFlowConfig</span> <span class="o">|</span> <span class="n">EulerMaruyamaConfig</span> <span class="o">|</span> <span class="n">ExactAffineConfig</span> <span class="o">|</span> <span class="n">LocalLinearizationConfig</span> <span class="o">|</span> <span class="n">MeanTrajectoryLinearizationConfig</span> <span class="o">|</span> <span class="n">DiffraxSampleConfig</span> <span class="o">|</span> <span class="n">EMScanSampleConfig</span></code>
 
 <a href="#dynestyx.configs.discretizer.DiscretizerConfig" class="headerlink" title="Permanent link">&para;</a></h2>
 
@@ -6290,6 +6308,67 @@ Automatic Euler--Maruyama selection uses <code>1e-6</code>.</p>
   <a href="https://doi.org/10.1007/978-3-662-12616-5">https://doi.org/10.1007/978-3-662-12616-5</a>.</li>
 </ul>
 </details>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="dynestyx.configs.discretizer.EMScanSampleConfig" class="doc doc-heading">
+            <code>EMScanSampleConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#dynestyx.configs.discretizer.EMScanSampleConfig" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-internal" title="BaseDiscretizerConfig
+
+
+  
+      dataclass
+   (dynestyx.configs.discretizer.BaseDiscretizerConfig)" href="../../../public/configurations/discretizer_configs/#dynestyx.configs.discretizer.BaseDiscretizerConfig">BaseDiscretizerConfig</a></code></p>
+
+
+
+        <p>Sample each SDE transition with the simulator's fixed-step Euler–Maruyama solver.</p>
+<p>Each substep has length at most <code>dt0</code>. The final substep ends at the next
+requested time. Controls stay constant across the interval. Use with
+sample-based filters such as the EnKF or bootstrap particle filter.
+The dynamic substep loop supports forward-mode differentiation.</p>
 
 
 

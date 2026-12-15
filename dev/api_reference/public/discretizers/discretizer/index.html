@@ -5972,8 +5972,8 @@ discretized transition. To discretize a state evolution without building a
 <span class="n">transition</span><span class="o">.</span><span class="n">log_prob</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
 </code></pre></div>
 <p><code>log_prob</code> is available when the configuration provides a transition density.
-<code>EulerMaruyamaConfig</code> provides the density of its Gaussian approximation;
-<code>DiffraxSampleConfig</code> only samples.</p>
+<code>EulerMaruyamaConfig</code> provides the density of its one-step Gaussian approximation.
+<code>EMScanSampleConfig</code> and <code>DiffraxSampleConfig</code> provide transition samples.</p>
 <p>For dense all-pairs scores, <a href="../../models/core/discrete_time_state_evolution/#all-pairs-transition-scores">map over the transition distributions</a>.
 For missing observations, use <a href="../../models/core/observation_model/#masked_observation_log_prob">masked_observation_log_prob</a>.</p>
 <h2 id="automatic-routing">Automatic routing<a class="headerlink" href="#automatic-routing" title="Permanent link">&para;</a></h2>

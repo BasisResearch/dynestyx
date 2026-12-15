@@ -5384,6 +5384,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynestyx.discretizers.EMScanSampleConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EMScanSampleConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dynestyx.discretizers.EulerMaruyamaConfig" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6248,6 +6259,67 @@ automatic routing.</p>
           </tr>
       </tbody>
     </table>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="dynestyx.discretizers.EMScanSampleConfig" class="doc doc-heading">
+            <code>EMScanSampleConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#dynestyx.discretizers.EMScanSampleConfig" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-internal" title="BaseDiscretizerConfig
+
+
+  
+      dataclass
+   (dynestyx.configs.discretizer.BaseDiscretizerConfig)" href="../../../public/configurations/discretizer_configs/#dynestyx.configs.discretizer.BaseDiscretizerConfig">BaseDiscretizerConfig</a></code></p>
+
+
+
+        <p>Sample each SDE transition with the simulator's fixed-step Euler–Maruyama solver.</p>
+<p>Each substep has length at most <code>dt0</code>. The final substep ends at the next
+requested time. Controls stay constant across the interval. Use with
+sample-based filters such as the EnKF or bootstrap particle filter.
+The dynamic substep loop supports forward-mode differentiation.</p>
 
 
 
