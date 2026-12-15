@@ -136,6 +136,7 @@ def init_model(
     model_args: tuple,
     model_kwargs: dict,
     init_strategy=init_to_median,
+    validate_grad: bool = True,
 ):
     """Like numpyro's ``initialize_model`` but returns a key-aware potential function.
 
@@ -157,6 +158,7 @@ def init_model(
         model_kwargs=model_kwargs,
         dynamic_args=True,
         init_strategy=init_strategy,
+        validate_grad=validate_grad,
     )
 
     def potential_fn_gen(*dynamic_args, **dynamic_kwargs):
@@ -198,6 +200,7 @@ def run_blackjax_mcmc_with_diagnostics(
         model_args=model_args,
         model_kwargs=model_kwargs,
         init_strategy=mcmc_config.init_strategy,
+        validate_grad=mcmc_config._requires_gradients,
     )
     initial_positions = init_params.z
     has_chain_axis = _has_chain_axis(initial_positions, mcmc_config.num_chains)
