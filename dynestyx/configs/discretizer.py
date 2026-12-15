@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import abc
 import dataclasses
+import math
 
 import diffrax as dfx
 
@@ -340,6 +341,23 @@ class MeanTrajectoryLinearizationConfig(BaseDiscretizerConfig):
 
 
 @dataclasses.dataclass
+class EMScanSampleConfig(BaseDiscretizerConfig):
+    """Sample each SDE transition with the simulator's fixed-step Euler–Maruyama solver.
+
+    Each substep has length at most `dt0`. The final substep ends at the next
+    requested time. Controls stay constant across the interval. Use with
+    sample-based filters such as the EnKF or bootstrap particle filter.
+    The dynamic substep loop supports forward-mode differentiation.
+    """
+
+    dt0: float = 1e-2
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.dt0) or self.dt0 <= 0:
+            raise ValueError("dt0 must be finite and positive")
+
+
+@dataclasses.dataclass
 class DiffraxSampleConfig(BaseDiscretizerConfig):
     r"""Sample-only transition obtained by solving each interval with Diffrax.
 
@@ -421,4 +439,5 @@ type DiscretizerConfig = (
     | LocalLinearizationConfig
     | MeanTrajectoryLinearizationConfig
     | DiffraxSampleConfig
+    | EMScanSampleConfig
 )

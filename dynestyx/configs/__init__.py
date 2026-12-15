@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from dynestyx.configs.discretizer import (
     DiffraxSampleConfig,
     DiscretizerConfig,
+    EMScanSampleConfig,
     EulerMaruyamaConfig,
     ExactAffineConfig,
     LocalLinearizationConfig,
@@ -78,6 +79,7 @@ __all__ = [
     "ContinuousTimeKFSmootherConfig",
     "ContinuousTimeUKFConfig",
     "DiffraxSampleConfig",
+    "EMScanSampleConfig",
     "DiscretizerConfig",
     "EKFConfig",
     "EKFSmootherConfig",
