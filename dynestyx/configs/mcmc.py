@@ -1,7 +1,7 @@
 import dataclasses
 import math
 from collections.abc import Callable
-from typing import Literal
+from typing import ClassVar, Literal
 
 import jax.numpy as jnp
 from jax.typing import ArrayLike
@@ -31,6 +31,8 @@ class BaseMCMCConfig:
         verbose (bool): Report phase timings and show the NumPyro progress bar.
             Defaults to True.
     """
+
+    _requires_gradients: ClassVar[bool] = True
 
     num_samples: int
     num_warmup: int
@@ -105,6 +107,8 @@ class NUTSConfig(_BaseHamiltonianConfig):
 @dataclasses.dataclass
 class _BaseAdaptiveRandomWalkConfig(BaseMCMCConfig):
     """Shared options and validation for adaptive random-walk samplers."""
+
+    _requires_gradients: ClassVar[bool] = False
 
     mcmc_source: MCMCSource = "blackjax"
     initial_proposal_scale: ArrayLike = 1.0
