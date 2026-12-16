@@ -6116,12 +6116,7 @@ Defaults to True.</p>
 
     <div class="doc doc-contents ">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="BaseMCMCConfig
-
-
-  
-      dataclass
-   (dynestyx.configs.mcmc.BaseMCMCConfig)" href="../../../developer/configurations/mcmc_configs/#dynestyx.configs.mcmc.BaseMCMCConfig">BaseMCMCConfig</a></code></p>
+              Bases: <code><span title="dynestyx.configs.mcmc._BaseHamiltonianConfig">_BaseHamiltonianConfig</span></code></p>
 
 
 
@@ -6147,6 +6142,19 @@ Defaults to True.</p>
               <div class="doc-md-description">
                 <p>Target acceptance probability used
 during warmup. Must lie strictly between zero and one.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="dynestyx.configs.mcmc.NUTSConfig.forward_mode_differentiation">forward_mode_differentiation</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Use forward-mode derivatives during
+initialization and sampling, for example with dynamic JAX loops.
+Defaults to False (reverse mode). True requires the NumPyro backend.</p>
               </div>
             </td>
           </tr>
@@ -6199,12 +6207,7 @@ during warmup. Must lie strictly between zero and one.</p>
 
     <div class="doc doc-contents ">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="BaseMCMCConfig
-
-
-  
-      dataclass
-   (dynestyx.configs.mcmc.BaseMCMCConfig)" href="../../../developer/configurations/mcmc_configs/#dynestyx.configs.mcmc.BaseMCMCConfig">BaseMCMCConfig</a></code></p>
+              Bases: <code><span title="dynestyx.configs.mcmc._BaseHamiltonianConfig">_BaseHamiltonianConfig</span></code></p>
 
 
 
@@ -6255,6 +6258,19 @@ Ignored when <code>adapt=True</code> (step size is tuned during warmup).</p>
 Defaults to <code>True</code>. Set to <code>False</code> to use a fixed <code>step_size</code>
 and identity mass matrix (useful when warmup is expensive or the
 step size is known in advance).</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="dynestyx.configs.mcmc.HMCConfig.forward_mode_differentiation">forward_mode_differentiation</span></code></td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Use forward-mode derivatives during
+initialization and sampling, for example with dynamic JAX loops.
+Defaults to False (reverse mode). True requires the NumPyro backend.</p>
               </div>
             </td>
           </tr>
