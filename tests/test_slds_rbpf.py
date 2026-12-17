@@ -147,6 +147,7 @@ def test_slds_rbpf_non_batched_predictive_trace_sites_are_finite():
         RBPFConfig(
             n_particles=64,
             proposal="optimal",
+            record_marginal_loglik=True,
             record_filtered_states_mean=True,
             record_filtered_regime_probs=True,
             crn_seed=jr.PRNGKey(1),
@@ -171,6 +172,7 @@ def test_slds_rbpf_batched_predictive_trace_sites_are_finite():
         RBPFConfig(
             n_particles=64,
             proposal="optimal",
+            record_marginal_loglik=True,
             record_filtered_states_mean=True,
             record_filtered_regime_probs=True,
             crn_seed=jr.PRNGKey(1),
@@ -237,6 +239,7 @@ def test_slds_rbpf_accepts_fully_missing_observation_rows(
         RBPFConfig(
             n_particles=64,
             proposal=proposal,
+            record_marginal_loglik=True,
             record_filtered_states_mean=True,
             record_filtered_regime_probs=True,
             crn_seed=jr.PRNGKey(1),
@@ -267,6 +270,7 @@ def test_slds_rbpf_batched_missing_observations_are_finite(scalar_observations):
         RBPFConfig(
             n_particles=64,
             proposal="optimal",
+            record_marginal_loglik=True,
             record_filtered_states_mean=True,
             crn_seed=jr.PRNGKey(1),
         )
