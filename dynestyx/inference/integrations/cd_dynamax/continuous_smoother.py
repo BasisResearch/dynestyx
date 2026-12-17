@@ -65,6 +65,7 @@ def compute_continuous_smoother(
         return cdlgssm_smoother(
             params=params,
             emissions=obs_values,
+            emission_mask=~jnp.isnan(obs_values),
             t_emissions=obs_times_arr,
             filter_hyperparams=kf_hparams,
             inputs=ctrl_vals,
@@ -103,6 +104,7 @@ def compute_continuous_smoother(
         return cdnlgssm_smoother(
             params=params,
             emissions=obs_values,
+            emission_mask=~jnp.isnan(obs_values),
             t_emissions=obs_times_arr,
             filter_hyperparams=ekf_hparams,
             inputs=ctrl_vals,
