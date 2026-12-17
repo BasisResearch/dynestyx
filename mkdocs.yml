@@ -48,6 +48,7 @@ nav:
         - MPPI-inspired model-predictive control: tutorials/control/mpc_demo.ipynb
     - State Space Models:
       - Particle MCMC for an influenza outbreak: tutorials/state_space_models/particle_mcmc_influenza.ipynb
+      - Adaptive particle MCMC for a Reed–Frost outbreak: tutorials/state_space_models/reed_frost_pmcmc.ipynb
       - Linear Gaussian SSMs:
         - Tracking an object with a Kalman filter: tutorials/state_space_models/kf_tracking.ipynb
         - Online linear regression with a Kalman filter: tutorials/state_space_models/kf_linreg.ipynb
