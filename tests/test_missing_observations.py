@@ -8,8 +8,20 @@ from numpyro.infer import Predictive
 
 import dynestyx as dsx
 from dynestyx import DiscreteTimeSimulator, Filter, Smoother
-from dynestyx.configs.filters import EKFConfig, EnKFConfig, KFConfig, PFConfig
+from dynestyx.configs.filters import (
+    ContinuousTimeDPFConfig,
+    ContinuousTimeEKFConfig,
+    ContinuousTimeEnKFConfig,
+    ContinuousTimeKFConfig,
+    ContinuousTimeUKFConfig,
+    EKFConfig,
+    EnKFConfig,
+    KFConfig,
+    PFConfig,
+)
 from dynestyx.configs.smoother import (
+    ContinuousTimeEKFSmootherConfig,
+    ContinuousTimeKFSmootherConfig,
     EKFSmootherConfig,
     EnRTSSmootherConfig,
     KFSmootherConfig,
@@ -192,7 +204,7 @@ def test_cuthbert_gaussian_discrete_time_missing_observation_support_matrix(
 
     state_mean = tr[mean_site]["value"]
     assert state_mean.shape == true_states.shape
-    assert not jnp.isnan(tr["f_marginal_loglik"]["value"])
+    assert not jnp.isnan(tr["f_marginal_log_likelihood"]["fn"].log_factor)
     assert not jnp.isnan(state_mean).any()
 
 
@@ -209,3 +221,81 @@ def test_pf_checker_allows_missing_observations_with_warning():
             obs_values=missing_obs_values,
             mode="filter",
         )
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        Filter(ContinuousTimeKFConfig()),
+        Filter(ContinuousTimeEKFConfig()),
+        Filter(ContinuousTimeUKFConfig()),
+        Filter(ContinuousTimeEnKFConfig(perturb_measurements=False)),
+        Smoother(ContinuousTimeKFSmootherConfig()),
+        Smoother(ContinuousTimeEKFSmootherConfig()),
+    ],
+)
+def test_continuous_gaussian_missing_observations(handler):
+    times = jnp.array([0.0, 0.1, 0.3])
+    observations = jnp.array([[0.4, jnp.nan], [jnp.nan, jnp.nan], [-0.1, jnp.nan]])
+    h = jnp.array([[1.0], [0.5]])
+    r = jnp.array([[0.3, 0.15], [0.15, 0.4]])
+
+    def run(initial_mean, h, r, y):
+        dynamics = dsx.LTI_continuous(
+            A=jnp.array([[-0.2]]),
+            L=jnp.array([[0.15]]),
+            H=h,
+            R=r,
+            initial_mean=jnp.reshape(initial_mean, (1,)),
+        )
+        with handler:
+            result = dsx.condition("f", dynamics, obs_times=times, obs_values=y)
+        assert result.dists is not None
+        assert result.marginal_loglik is not None
+        means = jnp.stack([d.mean for d in result.dists])
+        covariances = jnp.stack([d.covariance_matrix for d in result.dists])
+        return result.marginal_loglik, (means, covariances)
+
+    evaluate = jax.value_and_grad(run, has_aux=True)
+    (actual_loglik, actual_moments), actual_grad = evaluate(0.2, h, r, observations)
+    (expected_loglik, expected_moments), expected_grad = evaluate(
+        0.2, h[:1], r[:1, :1], observations[:, :1]
+    )
+    assert jnp.allclose(actual_loglik, expected_loglik, atol=1e-5)
+    assert jnp.allclose(actual_grad, expected_grad, atol=1e-5)
+    for actual, expected in zip(actual_moments, expected_moments, strict=True):
+        assert jnp.allclose(actual, expected, atol=1e-5)
+
+
+def test_continuous_dpf_rejects_missing_observations():
+    with pytest.raises(
+        ValueError, match="ContinuousTimeDPFConfig does not support NaNs"
+    ):
+        _validate_missing_observation_support(
+            ContinuousTimeDPFConfig(),
+            obs_values=jnp.array([[jnp.nan]]),
+            mode="filter",
+        )
+
+
+def test_continuous_kf_plate_handles_different_observation_masks():
+    times = jnp.array([0.0, 0.1])
+    observations = jnp.array(
+        [[[0.4, jnp.nan], [jnp.nan, jnp.nan]], [[jnp.nan, -0.2], [0.3, 0.1]]]
+    )
+    dynamics = dsx.LTI_continuous(
+        A=jnp.array([[-0.2]]),
+        L=jnp.array([[0.15]]),
+        H=jnp.array([[1.0], [0.5]]),
+        R=jnp.array([[0.3, 0.15], [0.15, 0.4]]),
+    )
+
+    def condition(y):
+        return dsx.condition("f", dynamics, obs_times=times, obs_values=y)
+
+    with Filter(ContinuousTimeKFConfig()):
+        expected = [condition(y).marginal_loglik for y in observations]
+        with dsx.plate("members", 2):
+            result = condition(observations)
+
+    assert jnp.allclose(result.marginal_loglik, jnp.asarray(expected))

@@ -386,7 +386,7 @@ def test_discrete_categorical_conditioning_defaults_to_hmm(caplog):
                 obs_values=obs_values,
             )
     assert re.search("HMMConfig", caplog.text)
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"]).all()
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor).all()
 
 
 def test_discrete_dirac_missingness_defaults_to_latent_path(caplog):

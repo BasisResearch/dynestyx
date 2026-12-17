@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from time import perf_counter
 
 import jax
 import jax.numpy as jnp
@@ -104,10 +105,12 @@ def _numpyro_mcmc(
                 model,
                 init_strategy=mcmc_config.init_strategy,
                 target_accept_prob=mcmc_config.target_acceptance_rate,
+                forward_mode_differentiation=mcmc_config.forward_mode_differentiation,
             ),
             num_warmup=mcmc_config.num_warmup,
             num_samples=mcmc_config.num_samples,
             num_chains=mcmc_config.num_chains,
+            progress_bar=mcmc_config.verbose,
         )
         model_kwargs["extra_fields"] = (
             *model_kwargs.get("extra_fields", ()),
@@ -122,15 +125,29 @@ def _numpyro_mcmc(
                 num_steps=mcmc_config.num_steps,
                 adapt_step_size=mcmc_config.adapt,
                 adapt_mass_matrix=mcmc_config.adapt,
+                forward_mode_differentiation=mcmc_config.forward_mode_differentiation,
                 init_strategy=mcmc_config.init_strategy,
             ),
             num_warmup=mcmc_config.num_warmup,
             num_samples=mcmc_config.num_samples,
             num_chains=mcmc_config.num_chains,
+            progress_bar=mcmc_config.verbose,
         )
     else:
         raise ValueError(f"Invalid MCMC config: {mcmc_config}")
-    mcmc.run(rng_key, *model_args, **model_kwargs)
+    if mcmc_config.verbose:
+        print(
+            "NumPyro: sampling and collecting results (including warmup).",
+            flush=True,
+        )
+        started_at = perf_counter()
+    else:
+        started_at = None
+    try:
+        mcmc.run(rng_key, *model_args, **model_kwargs)
+    except (TypeError, ValueError) as error:
+        _add_diffrax_adjoint_hint(error, mcmc_config.forward_mode_differentiation)
+        raise
     diagnostics = {}
     if isinstance(mcmc_config, NUTSConfig):
         extra_fields = mcmc.get_extra_fields(group_by_chain=True)
@@ -138,7 +155,44 @@ def _numpyro_mcmc(
             "mean_acceptance_rate": jnp.mean(extra_fields["accept_prob"], axis=1),
             "num_divergences": jnp.sum(extra_fields["diverging"], axis=1),
         }
-    return mcmc.get_samples(), diagnostics
+    samples = mcmc.get_samples()
+    if started_at is not None:
+        jax.block_until_ready((samples, diagnostics))
+        print(
+            f"NumPyro: sampling and collection took {perf_counter() - started_at:.2f} s.",
+            flush=True,
+        )
+    return samples, diagnostics
+
+
+def _add_diffrax_adjoint_hint(
+    error: TypeError | ValueError, forward_mode: bool
+) -> None:
+    message = str(error)
+    if forward_mode:
+        if not (
+            isinstance(error, TypeError)
+            and "can't apply forward-mode autodiff (jvp) to a custom_vjp" in message
+        ):
+            return
+    elif not (
+        isinstance(error, ValueError)
+        and "Reverse-mode differentiation does not work for lax.while_loop" in message
+    ):
+        return
+
+    error.add_note(
+        f"NumPyro MCMC is running with forward_mode_differentiation={forward_mode}. "
+        "If your model differentiates through a Diffrax solve, check the solver's "
+        "adjoint setting.\n"
+        "  - True selects forward mode. Use diffrax.ForwardMode().\n"
+        "  - False selects reverse mode. Use diffrax.RecursiveCheckpointAdjoint() "
+        "(the Diffrax default).\n"
+        "  - diffrax.DirectAdjoint() supports both modes and can be substantially "
+        "slower.\n"
+        "For ODEFlowConfig (ODEs), set simulator_config.adjoint. "
+        "For DiffraxSampleConfig (SDEs), set sde_solver.adjoint."
+    )
 
 
 def _blackjax_mcmc(

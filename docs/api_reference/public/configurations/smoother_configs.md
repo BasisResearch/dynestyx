@@ -12,6 +12,10 @@ Smoother configs are frozen dataclasses, like filter configs. Use
 `dataclasses.replace(config, n_particles=100)` to create an updated config
 instead of assigning to its fields.
 
+For parameter-only MCMC, set `record_max_elems=0` to skip automatically recorded smoother outputs. Collecting those outputs can rerun the smoother for every retained draw. Explicit `record_*=True` settings override the size limit. To recover outputs later, enable the desired fields and run NumPyro `Predictive` on the posterior parameter draws or a subset of them.
+
+The marginal likelihood always contributes to inference. To also return it as a named `*_marginal_loglik` site, set `record_marginal_loglik=True`.
+
 ## Common Choices
 
 ```python

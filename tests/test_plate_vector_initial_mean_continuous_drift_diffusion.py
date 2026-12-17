@@ -239,7 +239,7 @@ def test_manual_continuous_model_shared_parameters_ct_enkf_shapes(diffusion_form
                 M=M,
             )
 
-    assert tr["f_marginal_loglik"]["value"].shape == (M,)
+    assert tr["f_marginal_log_likelihood"]["fn"].log_factor.shape == (M,)
 
 
 @pytest.mark.parametrize("diffusion_form", ["scalar", "diag", "full"])
@@ -286,7 +286,7 @@ def test_manual_continuous_model_shared_parameters_discretizer_filters(
                     M=3,
                 )
 
-    assert tr["f_marginal_loglik"]["value"].shape == (3,)
+    assert tr["f_marginal_log_likelihood"]["fn"].log_factor.shape == (3,)
 
 
 @pytest.mark.parametrize("diffusion_form", ["scalar", "diag", "full"])
@@ -328,7 +328,7 @@ def test_manual_continuous_model_shared_parameters_ct_filters(
                 M=3,
             )
 
-    assert tr["f_marginal_loglik"]["value"].shape == (3,)
+    assert tr["f_marginal_log_likelihood"]["fn"].log_factor.shape == (3,)
 
 
 # ---------------------------------------------------------------------------
@@ -421,7 +421,7 @@ def test_per_member_diffusion_ct_enkf_uses_per_member_sigma(diffusion_form):
                 obs_values=obs_values,
             )
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert loglik.shape == (M,)
     assert jnp.all(jnp.isfinite(loglik))
     # Identical data + distinct per-member sigma => distinct marginal logliks.
@@ -455,7 +455,7 @@ def test_per_member_diffusion_discretizer_filter_uses_per_member_sigma():
                     obs_values=obs_values,
                 )
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert loglik.shape == (M,)
     assert jnp.all(jnp.isfinite(loglik))
     # The discretizer wraps the diffusion at `state_evolution.cte.diffusion`; the
@@ -533,7 +533,7 @@ def test_nested_per_member_diffusion_ct_enkf_uses_per_member_sigma():
                 obs_values=obs_values,
             )
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert loglik.shape == (M, G)
     assert jnp.all(jnp.isfinite(loglik))
     # Nested vmap must strip both plate axes from the (M, G, 2, 2) coefficient.
@@ -705,7 +705,7 @@ def test_per_member_callable_module_diffusion_ct_enkf_uses_per_member_scale():
                 obs_values=obs_values,
             )
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert loglik.shape == (M,)
     assert jnp.all(jnp.isfinite(loglik))
     # The per-member scale lives inside a callable coefficient; identical data plus
@@ -800,7 +800,7 @@ def test_callable_diffusion_sole_plate_source_simulates_and_filters():
                 obs_times=times,
                 obs_values=obs_values,
             )
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert loglik.shape == (M,)
     assert jnp.all(jnp.isfinite(loglik))
     assert float(jnp.ptp(loglik)) > 1e-2
@@ -823,7 +823,7 @@ def test_per_member_diffusion_ct_smoother_uses_per_member_sigma():
                 obs_values=obs_values,
             )
 
-    loglik = tr["f_marginal_loglik"]["value"]
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert loglik.shape == (M,)
     assert jnp.all(jnp.isfinite(loglik))
     assert float(jnp.ptp(loglik)) > 1e-2

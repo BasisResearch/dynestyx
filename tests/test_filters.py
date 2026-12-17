@@ -532,6 +532,7 @@ def test_cuthbert_enkf_records_filtered_gaussian_sites():
     filter_config = EnKFConfig(
         n_particles=16,
         filter_source="cuthbert",
+        record_marginal_loglik=True,
         record_filtered_states_mean=True,
         record_filtered_states_cov=True,
         record_filtered_states_cov_diag=True,
@@ -584,7 +585,7 @@ def test_cuthbert_enkf_fixed_crn_seed_is_deterministic():
         with trace() as tr, seed(rng_seed=seed_key):
             with Filter(filter_config=filter_config):
                 substituted(obs_times=obs_times, obs_values=obs_values)
-        return tr["f_marginal_loglik"]["value"]
+        return tr["f_marginal_log_likelihood"]["fn"].log_factor
 
     assert jnp.isclose(_run(jr.PRNGKey(1)), _run(jr.PRNGKey(2)))
 
@@ -599,7 +600,7 @@ def test_cuthbert_enkf_crn_seed_none_uses_numpyro_seed():
         with Filter(filter_config=EnKFConfig(n_particles=16, crn_seed=None)):
             substituted(obs_times=obs_times, obs_values=obs_values)
 
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 def test_default_discrete_filter_uses_cuthbert_enkf_on_nonlinear_model():
@@ -622,7 +623,7 @@ def test_default_discrete_filter_uses_cuthbert_enkf_on_nonlinear_model():
         with Filter():
             substituted(obs_times=obs_times, obs_values=obs_values)
 
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 # --- sparse H (LinearGaussianObservation) ----------------------------------

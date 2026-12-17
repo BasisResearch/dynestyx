@@ -36,7 +36,7 @@ class BaseSmootherConfig(abc.ABC):
     The `record_smoothed_*` fields let you save intermediate smoothing outputs
     into the NumPyro trace as `numpyro.deterministic` sites, making them
     accessible after inference (e.g. for plotting smoothed trajectories).
-    `None` defers to the backend's default for that quantity.
+    For available fields, `None` applies the per-field size limit.
 
     Attributes:
         record_smoothed_states_mean (bool | None): Save the posterior smoothing
@@ -52,9 +52,14 @@ class BaseSmootherConfig(abc.ABC):
             weights for particle smoothers.
         record_smoothed_states_chol_cov (bool | None): Save the Cholesky factor
             of the smoothing covariance when exposed by the backend.
-        record_max_elems (int): Hard cap on total scalar elements saved across
-            all `record_*` sites. Prevents accidentally filling device memory
-            for long sequences or large state spaces. Defaults to `100_000`.
+        record_marginal_loglik (bool): Return the marginal log likelihood as a
+            deterministic site. The likelihood factor is always included.
+        record_max_elems (int): Maximum elements per automatically recorded field
+            per draw (default 100,000). For parameter-only MCMC, set this to 0.
+            Returning smoother outputs can rerun the smoother for each retained draw.
+            Explicit recording flags override the size limit. To recover outputs
+            later, enable the desired fields and run NumPyro `Predictive` on
+            all or a subset of the posterior parameter draws.
     """
 
     record_smoothed_states_mean: bool | None = None
@@ -63,6 +68,7 @@ class BaseSmootherConfig(abc.ABC):
     record_smoothed_particles: bool | None = None
     record_smoothed_log_weights: bool | None = None
     record_smoothed_states_chol_cov: bool | None = None
+    record_marginal_loglik: bool = dataclasses.field(default=False, kw_only=True)
     record_max_elems: int = 100_000
 
     def __post_init__(self):
