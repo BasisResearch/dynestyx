@@ -149,6 +149,7 @@ def test_compute_cuthbert_smoother_returns_observation_aligned_states(
 def test_enrts_smoother_handler_records_gaussian_outputs():
     obs_times, obs_values, _ = _gen_obs_discrete()
     config = EnRTSSmootherConfig(
+        record_marginal_loglik=True,
         n_particles=32,
         crn_seed=jr.PRNGKey(7),
         record_smoothed_states_mean=True,
@@ -542,8 +543,10 @@ def _make_plate_vector_continuous_observations():
 @pytest.mark.parametrize(
     "smoother_config",
     [
-        KFSmootherConfig(filter_source="cd_dynamax"),
-        EnRTSSmootherConfig(n_particles=16, crn_seed=jr.PRNGKey(10)),
+        KFSmootherConfig(record_marginal_loglik=True, filter_source="cd_dynamax"),
+        EnRTSSmootherConfig(
+            record_marginal_loglik=True, n_particles=16, crn_seed=jr.PRNGKey(10)
+        ),
     ],
 )
 def test_smoother_plate_batched_loglik_shape(smoother_config):
@@ -573,7 +576,11 @@ def test_smoother_plate_batched_continuous_initial_condition_discretized_rollout
     predict_times = jnp.arange(obs_times[-1], obs_times[-1] + 2.0, 1.0)
 
     with DiscreteTimeSimulator():
-        with Smoother(smoother_config=EKFSmootherConfig(filter_source="cuthbert")):
+        with Smoother(
+            smoother_config=EKFSmootherConfig(
+                record_marginal_loglik=True, filter_source="cuthbert"
+            )
+        ):
             with Discretizer():
                 with trace() as tr, seed(rng_seed=jr.PRNGKey(42)):
                     _plate_vector_initial_mean_continuous_model(
@@ -602,7 +609,9 @@ def test_smoother_plate_batched_continuous_initial_condition_ct_rollout():
     predict_times = jnp.linspace(obs_times[-1], 0.8, 4)
 
     with SDESimulator():
-        with Smoother(smoother_config=ContinuousTimeEKFSmootherConfig()):
+        with Smoother(
+            smoother_config=ContinuousTimeEKFSmootherConfig(record_marginal_loglik=True)
+        ):
             with trace() as tr, seed(rng_seed=jr.PRNGKey(52)):
                 _plate_vector_initial_mean_continuous_model(
                     obs_times=obs_times,

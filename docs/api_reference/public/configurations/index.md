@@ -77,6 +77,7 @@ See [Discretizer configurations](discretizer_configs.md) for method selection an
 - `dsx.configs.ExactAffineConfig`
 - `dsx.configs.LocalLinearizationConfig`
 - `dsx.configs.MeanTrajectoryLinearizationConfig`
+- `dsx.configs.EMScanSampleConfig`
 - `dsx.configs.DiffraxSampleConfig`
 
 ## Simulators

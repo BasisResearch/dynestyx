@@ -118,7 +118,7 @@ def test_plate_vector_initial_mean_continuous_discretizer_filters(filter_config)
                     M=3,
                 )
 
-    assert tr["f_marginal_loglik"]["value"].shape == (3,)
+    assert tr["f_marginal_log_likelihood"]["fn"].log_factor.shape == (3,)
 
 
 @pytest.mark.parametrize(
@@ -160,4 +160,4 @@ def test_plate_vector_initial_mean_continuous_ct_filters(filter_config):
                 M=3,
             )
 
-    assert tr["f_marginal_loglik"]["value"].shape == (3,)
+    assert tr["f_marginal_log_likelihood"]["fn"].log_factor.shape == (3,)

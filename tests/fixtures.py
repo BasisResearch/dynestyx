@@ -165,8 +165,10 @@ def data_conditioned_hmm(request):
     # ---------------------------------------------------------
     # Build conditioned model
     # ---------------------------------------------------------
-    def data_conditioned_model():
-        with Filter(filter_config=HMMConfig()):
+    def data_conditioned_model(*, record_marginal_loglik=False):
+        with Filter(
+            filter_config=HMMConfig(record_marginal_loglik=record_marginal_loglik)
+        ):
             return hmm_model(
                 obs_times=obs_times,
                 obs_values=obs_values,
@@ -291,8 +293,11 @@ def data_conditioned_discrete_time_l63_filter(request):
     obs_values = synthetic["observations"]  # (T, obs_dim) after _normalize_synthetic
 
     # Build conditioned model
-    def data_conditioned_model():
-        with Filter():
+    def data_conditioned_model(*, record_marginal_loglik=False):
+        config = (
+            EnKFConfig(record_marginal_loglik=True) if record_marginal_loglik else None
+        )
+        with Filter(filter_config=config):
             return discrete_time_l63_model(
                 obs_times=obs_times,
                 obs_values=obs_values,
@@ -352,8 +357,13 @@ def data_conditioned_discrete_time_l63_filter_pf(request):
     obs_values = synthetic["observations"]  # (T, obs_dim) after _normalize_synthetic
 
     # Build conditioned model
-    def data_conditioned_model():
-        with Filter(filter_config=PFConfig(n_particles=_n_particles(3_000))):
+    def data_conditioned_model(*, record_marginal_loglik=False):
+        with Filter(
+            filter_config=PFConfig(
+                n_particles=_n_particles(3_000),
+                record_marginal_loglik=record_marginal_loglik,
+            )
+        ):
             return discrete_time_l63_model(
                 obs_times=obs_times,
                 obs_values=obs_values,
@@ -426,10 +436,14 @@ def data_conditioned_continuous_time_stochastic_l63(request):
     # ---------------------------------------------------------
     # Build conditioned model
     # ---------------------------------------------------------
-    def data_conditioned_model():
+    def data_conditioned_model(*, record_marginal_loglik=False):
         config = {
-            "default": ContinuousTimeEnKFConfig(),
-            "EnKF": ContinuousTimeEnKFConfig(),
+            "default": ContinuousTimeEnKFConfig(
+                record_marginal_loglik=record_marginal_loglik
+            ),
+            "EnKF": ContinuousTimeEnKFConfig(
+                record_marginal_loglik=record_marginal_loglik
+            ),
         }[filter_type]
         with Filter(filter_config=config):
             return continuous_time_stochastic_l63_model(
@@ -728,12 +742,20 @@ def data_conditioned_continuous_time_lti_gaussian(request):
 
     obs_values = synthetic["observations"]
 
-    def data_conditioned_model():
+    def data_conditioned_model(*, record_marginal_loglik=False):
         config = {
-            "default": ContinuousTimeEnKFConfig(),
-            "EnKF": ContinuousTimeEnKFConfig(),
-            "EKF": ContinuousTimeEKFConfig(),
-            "UKF": ContinuousTimeUKFConfig(),
+            "default": ContinuousTimeEnKFConfig(
+                record_marginal_loglik=record_marginal_loglik
+            ),
+            "EnKF": ContinuousTimeEnKFConfig(
+                record_marginal_loglik=record_marginal_loglik
+            ),
+            "EKF": ContinuousTimeEKFConfig(
+                record_marginal_loglik=record_marginal_loglik
+            ),
+            "UKF": ContinuousTimeUKFConfig(
+                record_marginal_loglik=record_marginal_loglik
+            ),
         }[filter_type]
         with Filter(filter_config=config):
             return continuous_time_LTI_gaussian(
@@ -1153,17 +1175,28 @@ def data_conditioned_discrete_time_lti_kf(request):
     obs_values = synthetic["observations"]  # (T, obs_dim) after _normalize_synthetic
 
     # Build conditioned model
-    def data_conditioned_model():
+    def data_conditioned_model(*, record_marginal_loglik=False):
         if filter_type == "kf":
-            config = KFConfig(filter_source=filter_source)
+            config = KFConfig(
+                filter_source=filter_source,
+                record_marginal_loglik=record_marginal_loglik,
+            )
         elif filter_type == "ekf":
-            config = EKFConfig(filter_source=filter_source)
+            config = EKFConfig(
+                filter_source=filter_source,
+                record_marginal_loglik=record_marginal_loglik,
+            )
         elif filter_type == "enkf":
             config = EnKFConfig(
-                n_particles=_n_particles(64), filter_source=filter_source
+                n_particles=_n_particles(64),
+                filter_source=filter_source,
+                record_marginal_loglik=record_marginal_loglik,
             )
         elif filter_type == "ukf":
-            config = UKFConfig(filter_source=filter_source)
+            config = UKFConfig(
+                filter_source=filter_source,
+                record_marginal_loglik=record_marginal_loglik,
+            )
         else:
             raise ValueError(f"Unsupported filter_type={filter_type!r}")
         with Filter(filter_config=config):

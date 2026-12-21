@@ -26,6 +26,10 @@ from cd_dynamax.src.continuous_discrete_nonlinear_ssm.inference_dpf import (
 from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
     PosteriorCDNLSSMFiltered,
 )
+from cd_dynamax.src.utils.gaussian_emissions import (
+    gaussian_emission_log_prob,
+    mask_emission_covariance,
+)
 from jaxtyping import PRNGKeyArray
 
 from dynestyx.configs.filters import (
@@ -101,10 +105,20 @@ def build_kf(model: DynamicalModel, config: ContinuousTimeKFConfig) -> SplitFilt
         return kf._predict(*moments, F, C, B, b, Q, x.u_prev, warn=warn)
 
     def condition(moments, x):
+        mask = ~jnp.isnan(x.y)
         mean, cov = kf._emission_predicted_moments(*moments, H, D, d, x.u, warn=warn)
         obs_cov = kf.psd(cov + R, warn=warn)
-        ll = kf.MVN(mean, obs_cov).log_prob(x.y)
-        filtered = kf._condition_on(*moments, H, D, d, R, x.u, x.y, warn=warn)
+        ll = gaussian_emission_log_prob(x.y, mean, obs_cov, mask)
+        filtered = kf._condition_on(
+            *moments,
+            jnp.where(mask[:, None], H, 0),
+            jnp.where(mask[:, None], D, 0),
+            jnp.where(mask, d, 0),
+            mask_emission_covariance(R, mask),
+            x.u,
+            jnp.where(mask, x.y, 0),
+            warn=warn,
+        )
         return ll, filtered, _diagnostics(diagnostics, mean, cov, mean, obs_cov)
 
     return gaussian_filter(
@@ -134,14 +148,15 @@ def build_ekf(model: DynamicalModel, config: ContinuousTimeEKFConfig) -> SplitFi
         )
 
     def condition(moments, x):
+        mask = ~jnp.isnan(x.y)
         R = params.emissions.emission_cov.f(None, x.u, x.time)
         mean, cov = ekf._emission_predicted_moments(
             *moments, h, H, x.u, x.time, warn=warn
         )
         obs_cov = ekf.psd(cov + R, warn=warn)
-        ll = ekf.MVN(mean, obs_cov).log_prob(x.y)
+        ll = gaussian_emission_log_prob(x.y, mean, obs_cov, mask)
         filtered = ekf._condition_on(
-            *moments, h, H, R, x.u, x.y, x.time, 1, hp, warn=warn
+            *moments, h, H, R, x.u, x.y, x.time, 1, hp, warn=warn, mask=mask
         )
         return ll, filtered, _diagnostics(diagnostics, mean, cov, mean, obs_cov)
 
@@ -186,7 +201,17 @@ def build_ukf(model: DynamicalModel, config: ContinuousTimeUKFConfig) -> SplitFi
     def condition(moments, x):
         R = params.emissions.emission_cov.f(None, x.u, x.time)
         ll, m, P, mean, cov, obs_mean, obs_cov = ukf._condition_on(
-            *moments, h, R, scale, wm, wc, x.u, x.y, x.time, warn=warn
+            *moments,
+            h,
+            R,
+            scale,
+            wm,
+            wc,
+            x.u,
+            x.y,
+            x.time,
+            warn=warn,
+            mask=~jnp.isnan(x.y),
         )
         return ll, (m, P), _diagnostics(diagnostics, mean, cov, obs_mean, obs_cov)
 
@@ -253,6 +278,7 @@ def build_enkf(model: DynamicalModel, config: ContinuousTimeEnKFConfig) -> Split
             hp.perturb_measurements,
             hp.inflation_delta,
             warn=warn,
+            mask=~jnp.isnan(x.y),
         )
         fields = {name: analysis[name] for name in observation_fields}
         ensemble = analysis["x_cond"]

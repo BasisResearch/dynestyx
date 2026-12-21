@@ -55,7 +55,10 @@ from dynestyx.inference.utils.distribution_utils import (
     _cholesky_state_sequence_to_dists,
     _posterior_sequence_to_dists,
 )
-from dynestyx.inference.utils.numpyro_sites import register_smoother_sites
+from dynestyx.inference.utils.numpyro_sites import (
+    register_likelihood_sites,
+    register_smoother_sites,
+)
 from dynestyx.inference.utils.plate_utils import _map_inference
 from dynestyx.models import DynamicalModel
 from dynestyx.types import (
@@ -363,8 +366,9 @@ class Smoother(BaseSmootherLogFactorAdder):
                 return
             if _is_batched:
                 # TODO: support per-field recording for batched (plate) states
-                numpyro.factor(f"{site_name}_marginal_log_likelihood", marginal_loglik)
-                numpyro.deterministic(f"{site_name}_marginal_loglik", marginal_loglik)
+                register_likelihood_sites(
+                    site_name, marginal_loglik, record=config.record_marginal_loglik
+                )
             else:
                 register_smoother_sites(site_name, marginal_loglik, states, config)
 

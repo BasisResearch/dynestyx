@@ -63,6 +63,7 @@ from dynestyx.inference.utils.distribution_utils import (
 from dynestyx.inference.utils.numpyro_sites import (
     register_filter_sites,
     register_hmm_filter_sites,
+    register_likelihood_sites,
 )
 from dynestyx.inference.utils.plate_utils import _map_inference
 from dynestyx.models import DynamicalModel
@@ -385,8 +386,9 @@ class Filter(ObjectInterpretation, HandlesSelf):
                 config, (SplitFilterConfig, CombineFilterConfig)
             ):
                 # TODO: support per-field recording for batched (plate) states
-                numpyro.factor(f"{site_name}_marginal_log_likelihood", marginal_loglik)
-                numpyro.deterministic(f"{site_name}_marginal_loglik", marginal_loglik)
+                register_likelihood_sites(
+                    site_name, marginal_loglik, record=config.record_marginal_loglik
+                )
             else:
                 recorded = (
                     states.belief if isinstance(states, FilterOutputs) else states

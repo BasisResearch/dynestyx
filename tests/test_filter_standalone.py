@@ -223,7 +223,8 @@ def test_filter_rejects_dirac_ode_inference():
 # --- dsx.sample tests (numpyro model) ---
 
 
-def test_sample_registers_numpyro_sites():
+@pytest.mark.parametrize("record", [False, True])
+def test_sample_registers_numpyro_sites(record):
     """dsx.sample registers numpyro sites via the callback."""
     from numpyro.handlers import seed, trace
 
@@ -231,8 +232,15 @@ def test_sample_registers_numpyro_sites():
     dynamics = _make_lti_dynamics(0.5)
 
     with trace() as tr, seed(rng_seed=jr.PRNGKey(0)):
-        with Filter(filter_config=KFConfig(filter_source="cuthbert")):
+        with Filter(
+            filter_config=KFConfig(
+                filter_source="cuthbert", record_marginal_loglik=record
+            )
+        ):
             dsx.sample("f", dynamics, obs_times=obs_times, obs_values=obs_values)
 
-    assert "f_marginal_loglik" in tr
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
+    assert jnp.isfinite(loglik)
+    assert ("f_marginal_loglik" in tr) == record
+    if record:
+        assert jnp.array_equal(tr["f_marginal_loglik"]["value"], loglik)

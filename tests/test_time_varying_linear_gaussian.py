@@ -352,15 +352,8 @@ def test_cuthbert_kf_time_varying_matches_cuthbert_ekf():
     covs_kf = states_kf.chol_cov @ jnp.swapaxes(states_kf.chol_cov, -1, -2)
     covs_ekf = states_ekf.chol_cov @ jnp.swapaxes(states_ekf.chol_cov, -1, -2)
     assert jnp.allclose(covs_kf, covs_ekf, atol=1e-3)
-    # The Taylor path's potential-form observation update drops the
-    # log|det H| normalizer, so its marginal loglik is offset by
-    # sum_k log|det H(t_k)| (invisible when det H == 1, as in every constant-H
-    # fixture). The exact KF value is pinned against a brute-force joint
-    # Gaussian via test_cuthbert_kf_time_varying_matches_reference_kalman.
-    log_det_offset = jnp.sum(
-        2.0 * jnp.log(1.0 + 0.1 * IRREGULAR_TIMES)
-    )  # log|det H(t)| for H(t) = H0 * (1 + 0.1 t) with det H0 = 1
-    assert jnp.allclose(loglik_ekf - loglik_kf, log_det_offset, atol=1e-2)
+    # For linear-Gaussian models, Taylor linearization is exact.
+    assert jnp.allclose(loglik_ekf, loglik_kf, atol=1e-2)
 
 
 def test_cuthbert_kf_smoother_time_varying():
@@ -458,7 +451,7 @@ def test_cuthbert_kf_mixed_constant_callable_combinations(case):
         with Filter(filter_config=KFConfig(filter_source="cuthbert")):
             model()
 
-    marginal_loglik = tr["f_marginal_loglik"]["value"]
+    marginal_loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert jnp.ndim(marginal_loglik) == 0
     assert jnp.isfinite(marginal_loglik)
     filtered_means = tr["f_filtered_states_mean"]["value"]
@@ -618,7 +611,7 @@ def test_plate_cuthbert_kf_with_shared_callable_cov_smoke():
         with Filter(filter_config=KFConfig(filter_source="cuthbert")):
             model()
 
-    marginal_loglik = tr["f_marginal_loglik"]["value"]
+    marginal_loglik = tr["f_marginal_log_likelihood"]["fn"].log_factor
     assert marginal_loglik.shape == (n_members,)
     assert jnp.isfinite(marginal_loglik).all()
 

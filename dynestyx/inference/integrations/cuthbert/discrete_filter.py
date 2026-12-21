@@ -373,7 +373,9 @@ def _pf_resampling_fn(method: PFResamplingConfig):
 
     differential_method = method.differential_method
     if differential_method == "stop_gradient":
-        base_resampling_fn = stop_gradient_decorator(base_resampling_fn)
+        base_resampling_fn = stop_gradient_decorator(
+            base_resampling_fn, alpha=method.alpha
+        )
     elif differential_method == "straight_through":
         pass
     else:
