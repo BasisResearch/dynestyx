@@ -59,7 +59,7 @@ from dynestyx.inference.filter_interface import (
     compute_custom_filter,
     map_outputs_to_dists,
 )
-from dynestyx.inference.filter_types import FilterOutputs
+from dynestyx.inference.filter_types import FilterOutputs, PredictedObservationOutputs
 from dynestyx.inference.hmm_filters import _filter_hmm, compute_hmm_filter
 from dynestyx.inference.integrations.cd_dynamax.continuous import (
     ContinuousTimeFilterConfig,
@@ -79,7 +79,6 @@ from dynestyx.inference.integrations.cuthbert.discrete import (
     run_discrete_filter as run_cuthbert_discrete,
 )
 from dynestyx.inference.observation_predictions import (
-    PredictedObservationOutputs,
     add_observation_prediction_sites,
     extract_filter_predictions,
 )

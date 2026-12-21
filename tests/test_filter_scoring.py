@@ -29,12 +29,12 @@ from dynestyx.evaluation.scoring import (
     GaussianLogProbScore,
     ObservationWiseCRPSScore,
 )
+from dynestyx.inference.filter_types import PredictedObservationOutputs
 from dynestyx.inference.filters import Filter
 from dynestyx.inference.integrations.cd_dynamax.continuous_filter import (
     compute_continuous_filter,
 )
 from dynestyx.inference.observation_predictions import (
-    PredictedObservationOutputs,
     _observation_noise_covariance_sequence,
     extract_filter_predictions,
 )
