@@ -18,7 +18,7 @@ from dynestyx.handlers import (
     _dynestyx_stack_kind,
     _DynestyxStackKind,
 )
-from dynestyx.inference.observation_predictions import PredictedObservationOutputs
+from dynestyx.inference.filter_types import PredictedObservationOutputs
 from dynestyx.models import DynamicalModel
 from dynestyx.types import (
     ConditionedResult,
