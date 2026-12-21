@@ -1,4 +1,10 @@
-"""Filter step contracts and observation-aligned execution."""
+"""Filter interface contains the runners for the predict/update and prepare/combine filters.
+Implementations closely mirror the corresponding CD-Dyanamax or Cuthbert code.
+
+The runner lines up times and controls, calls the filter's step methods, and
+stacks the values returned by `gather_outputs`. The records those callbacks
+receive and return live in `dynestyx.inference.filter_types`.
+"""
 
 from collections.abc import Callable
 from typing import cast, overload
@@ -31,6 +37,17 @@ def step_inputs(
     ctrl_times: Real[Array, " control_time"] | None,
     controls: Real[Array, "control_time control_dim"] | None,
 ) -> filter_types.FilterInputs:
+    """Line up the inputs a filter needs at each observation.
+
+    Controls with one row per observation are treated as aligned. For a separate
+    control grid, look up each observation time in `ctrl_times` using
+    `searchsorted`. When there are no controls, use zeros.
+
+    At step `k`, `u` is the control for the observation and `u_prev` is the
+    control for the transition from `time_prev` to `time`. The first row repeats
+    its own time and control in the previous-step fields and sets
+    `is_first_step`.
+    """
     length = len(times)
     if not length:
         raise ValueError("Filtering requires at least one observation.")
@@ -53,6 +70,7 @@ def step_inputs(
 
 
 def _prepend[T](first: T, tail: T) -> T:
+    """Add one unstacked step before a time-indexed pytree."""
     return jax.tree.map(
         lambda x, xs: jnp.concatenate((jnp.asarray(x)[None], xs)), first, tail
     )
@@ -91,7 +109,23 @@ def run_filter_steps[P, S, E, O](
     parallel: bool = False,
     include_initial: bool = False,
 ) -> O:
-    """Collect projections in a sequential scan or from associative prefix states."""
+    """Run a filter that has already been bound to a model.
+
+    A predict/update filter passes both the prior and filtered state to
+    `gather`. A prepare/combine filter passes only the filtered state.
+    Sequential execution carries the previous state from one observation to
+    the next. With `parallel=True`, the runner prepares all observations
+    independently and uses an associative combine to find the state at each
+    prefix of the sequence.
+
+    A key supplies randomness for initialization and each step. Predict/update
+    steps receive separate prediction and update keys. With `key=None`, the
+    callbacks receive `None` for their keys.
+
+    Each leaf returned by `gather` gets a leading time axis.
+    For prepare/combine filters, `include_initial=True` also gathers the
+    initial state and places it before the first observation.
+    """
     init_key, scan_key = split_optional_key(key)
     keys = None if scan_key is None else jax.random.split(scan_key, len(inputs.y))
     if hasattr(algorithm, "filter_combine"):
@@ -164,7 +198,16 @@ def run_predict_update_steps[P, S, O](
     predict_keys: Array | None,
     update_keys: Array | None,
 ) -> O:
-    """Run split steps with explicit keys, including backend-specific key schedules."""
+    """Run predict/update steps with a key schedule supplied by the caller.
+
+    Update the initial prior with the first observation. At later times,
+    predict from the last filtered state before updating. The prior and
+    filtered state can have different pytree structures. Call `gather` with
+    both at each step and stack its results over time.
+
+    `predict_keys` and `update_keys` each have one entry per observation if
+    supplied. The first prediction key is unused.
+    """
     first = jax.tree.map(lambda xs: xs[0], inputs)
     prior = algorithm.initialize(first, key=init_key)
     first_key = None if update_keys is None else update_keys[0]
@@ -205,6 +248,12 @@ def compute_custom_filter(
     controls: Real[Array, "control_time control_dim"] | None,
     key: PRNGKeyArray | None,
 ) -> filter_types.FilterOutputs:
+    """Bind a custom config to the model and collect its output history.
+
+    Each call to `gather_outputs` must return a `FilterOutputs` with a scalar
+    cumulative log likelihood. If `include_predicted_observations` is disabled
+    on the config, drop that field before stacking the results.
+    """
     inputs = step_inputs(dynamics, times, values, ctrl_times, controls)
 
     def gather(*step) -> filter_types.FilterOutputs:
@@ -229,6 +278,12 @@ def compute_custom_filter(
 def map_outputs_to_dists(
     outputs: filter_types.FilterOutputs, plate_shapes: tuple[int, ...]
 ) -> list[Distribution]:
+    """Turn the output history into one filtered distribution per time.
+
+    Supply either Gaussian means and covariances or particles and their log
+    weights. Any plate dimensions remain batch dimensions of the returned
+    distributions.
+    """
     gaussian = (
         outputs.filtered_means is not None,
         outputs.filtered_covariances is not None,
