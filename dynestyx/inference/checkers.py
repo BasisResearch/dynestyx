@@ -6,7 +6,6 @@ import jax.numpy as jnp
 from jaxtyping import Array, Real
 
 from dynestyx.configs.filters import (
-    BaseFilterConfig,
     ContinuousTimeConfigs,
     ContinuousTimeDPFConfig,
     DiscreteTimeConfigs,
@@ -14,6 +13,7 @@ from dynestyx.configs.filters import (
     HMMConfigs,
     KFConfig,
     PFConfig,
+    _FilterConfig,
 )
 from dynestyx.configs.smoother import (
     BaseSmootherConfig,
@@ -31,7 +31,7 @@ from dynestyx.utils.validation import _raise_now_or_error_if
 
 
 def _validate_missing_observation_support(
-    config: BaseFilterConfig | BaseSmootherConfig,
+    config: _FilterConfig | BaseSmootherConfig,
     *,
     obs_values: Real[Array, "*obs_value_shape"],
     mode: Literal["filter", "smoother"],

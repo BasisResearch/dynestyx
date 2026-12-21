@@ -6,13 +6,13 @@ import numpyro
 from jaxtyping import Array, Float, Real
 
 from dynestyx.configs.filters import (
-    BaseFilterConfig,
     ContinuousTimeConfigs,
     HMMConfig,
     PFConfig,
     PredictUpdateFilterConfig,
     PrepareCombineFilterConfig,
     _config_to_record_kwargs,
+    _FilterConfig,
 )
 from dynestyx.configs.smoother import (
     BaseSmootherConfig,
@@ -34,7 +34,7 @@ def register_filter_sites(
     name: str,
     marginal_loglik: Real[Array, "*plate"],
     states: object,
-    filter_config: BaseFilterConfig,
+    filter_config: _FilterConfig,
 ) -> None:
     """Register the likelihood and requested outputs from a filter run.
 
@@ -185,7 +185,7 @@ def _add_continuous_filter_sites(name: str, filtered, record_kwargs: dict) -> No
 
 
 def filtered_state_outputs(
-    states: object, filter_config: BaseFilterConfig
+    states: object, filter_config: _FilterConfig
 ) -> dict[str, Array]:
     """Requested outputs of a discrete-time filter, keyed by output name.
 
@@ -306,7 +306,7 @@ def _cuthbert_pf_outputs(states, record_kwargs: dict) -> dict[str, Array]:
 
 
 def _add_gaussian_filter_sites(
-    name: str, states, filter_config: BaseFilterConfig, record_kwargs: dict
+    name: str, states, filter_config: _FilterConfig, record_kwargs: dict
 ) -> None:
     """Register requested outputs from a discrete-time Gaussian filter.
 

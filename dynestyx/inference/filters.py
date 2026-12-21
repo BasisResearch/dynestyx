@@ -32,6 +32,7 @@ from dynestyx.configs.filters import (
     PrepareCombineFilterConfig,
     TaperCovarianceFn,
     UKFConfig,
+    _FilterConfig,
 )
 from dynestyx.handlers import (
     HandlesSelf,
@@ -142,12 +143,12 @@ class Filter(ObjectInterpretation, HandlesSelf):
             is continuous-time or discrete-time.
     """
 
-    filter_config: BaseFilterConfig | None = None
+    filter_config: _FilterConfig | None = None
     marginal_loglik: Real[Array, "*plate"] | None = dataclasses.field(
         default=None, repr=False, init=False
     )
     filtered_states: object = dataclasses.field(default=None, repr=False, init=False)
-    _filter_config_used: BaseFilterConfig | None = dataclasses.field(
+    _filter_config_used: _FilterConfig | None = dataclasses.field(
         default=None, repr=False, init=False
     )
     predicted_observations: PredictedObservationOutputs | None = dataclasses.field(

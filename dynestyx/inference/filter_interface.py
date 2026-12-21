@@ -11,9 +11,9 @@ from jaxtyping import Array, PRNGKeyArray, Real, Shaped
 from numpyro.distributions import Distribution
 
 from dynestyx.configs.filters import (
-    BaseFilterConfig,
     PredictUpdateFilterConfig,
     PrepareCombineFilterConfig,
+    _FilterConfig,
 )
 from dynestyx.inference.filter_types import (
     CDPosterior,
@@ -215,7 +215,7 @@ def run_split_steps[P, S, O](
 
 def filter_history(
     model: DynamicalModel,
-    config: BaseFilterConfig,
+    config: _FilterConfig,
     key: PRNGKeyArray | None = None,
     *,
     obs_times: Real[Array, " time"],
@@ -274,7 +274,7 @@ def filter_history(
 
 def filter_distributions(
     outputs: FilterOutputs | CDPosterior | CuthbertState,
-    config: BaseFilterConfig,
+    config: _FilterConfig,
     plate_shapes: tuple[int, ...] = (),
     *,
     continuous_time: bool,
