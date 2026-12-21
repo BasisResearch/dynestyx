@@ -29,10 +29,10 @@ def model(a):
 
 def sequential_runner(method):
     from dynestyx.inference.filter_interface import (
-        FilterOutputs,
         run_filter_steps,
         step_inputs,
     )
+    from dynestyx.inference.filter_types import FilterOutputs
 
     class SplitKF(dsx.configs.PredictUpdateFilterConfig):
         def initialize(self, model, inputs, *, key):

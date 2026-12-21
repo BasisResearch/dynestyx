@@ -56,10 +56,10 @@ from dynestyx.inference.enkf_localization import (
     resolve_enkf_localization,
 )
 from dynestyx.inference.filter_interface import (
-    FilterOutputs,
     compute_custom_filter,
     custom_distributions,
 )
+from dynestyx.inference.filter_types import FilterOutputs
 from dynestyx.inference.hmm_filters import _filter_hmm, compute_hmm_filter
 from dynestyx.inference.integrations.cd_dynamax.continuous import (
     ContinuousTimeFilterConfig,

@@ -41,7 +41,7 @@ The marginal likelihood always contributes to inference. To also return it as a 
 
 ## Custom filters
 
-Custom filter configs are Equinox modules. Declare trainable parameters as annotated array fields and use `equinox.field(static=True)` for fixed settings such as an ensemble size. Pass an instance of your config to `dsx.Filter`. The default `build_filter(model)` binds the methods below to the current `DynamicalModel`, including inferred parameters. You can override the builder to precompute model-specific quantities or return an existing split or Cuthbert filter directly, then implement the corresponding gather method.
+Custom filter configs are Equinox modules. Declare trainable parameters as annotated array fields and use `equinox.field(static=True)` for fixed settings such as an ensemble size. Pass an instance of your config to `dsx.Filter`. Import the step records `FilterInputs` and `FilterOutputs` from `dynestyx.inference.filter_types`. The default `build_filter(model)` binds the methods below to the current `DynamicalModel`, including inferred parameters. You can override the builder to precompute model-specific quantities or return an existing split or Cuthbert filter directly, then implement the corresponding gather method.
 
 ### Predict and update
 
