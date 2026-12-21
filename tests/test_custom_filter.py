@@ -35,7 +35,7 @@ def make_model(a):
         A=jnp.array([[a]]),
         Q=jnp.array([[0.1]]),
         H=jnp.eye(1),
-        R=0.2 * jnp.eye(1),
+        R=0.3 * jnp.eye(1),
         B=jnp.eye(1),
     )
 
@@ -52,7 +52,8 @@ class LinearSplit(PredictUpdateFilterConfig[Belief, Belief]):
         )
 
     def update(self, model, state, inputs, *, key):
-        S = state.cov + 0.2 * jnp.eye(1)
+        R = model.observation_model.params_at(inputs.time).R
+        S = state.cov + R
         gain = jnp.linalg.solve(S, state.cov.T).T
         ll = dist.MultivariateNormal(state.mean, S).log_prob(inputs.y)
         return Belief(
