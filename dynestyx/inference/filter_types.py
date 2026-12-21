@@ -5,10 +5,9 @@ The filter can represent its internal belief however it likes. It returns the
 parts Dynestyx should keep in `FilterOutputs`.
 """
 
-import dataclasses
 from typing import NamedTuple, Protocol, runtime_checkable
 
-import jax
+import equinox as eqx
 from jaxtyping import Array, Bool, Float, PRNGKeyArray, Real, Shaped
 
 
@@ -115,9 +114,7 @@ class PrepareCombineSteps[Prepared, State](Protocol):
     def filter_combine(self, previous: State, prepared: Prepared, /) -> State: ...
 
 
-@jax.tree_util.register_dataclass
-@dataclasses.dataclass(frozen=True)
-class PredictedObservationOutputs:
+class PredictedObservationOutputs(eqx.Module):
     """What the filter predicted before seeing the current observation.
 
     A filter can return the moments or ensemble members it has available.
