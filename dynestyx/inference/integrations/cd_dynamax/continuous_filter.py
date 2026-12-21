@@ -172,6 +172,7 @@ def _run_linear_kf(
     filtered = cd_model.filter(
         params=params,
         emissions=obs_values,
+        emission_mask=~jnp.isnan(obs_values),
         t_emissions=obs_times,
         filter_hyperparams=filter_hyperparams,
         inputs=ctrl_values,
@@ -247,6 +248,8 @@ def compute_continuous_filter(
             output_fields,
         )
 
+        if not isinstance(filter_config, ContinuousTimeDPFConfig):
+            filter_kwargs["emission_mask"] = ~jnp.isnan(obs_values)
         filtered = cd_dynamax_model.filter(**filter_kwargs)  # type: ignore
 
     return filtered

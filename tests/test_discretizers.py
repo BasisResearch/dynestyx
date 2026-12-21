@@ -286,6 +286,12 @@ def test_automatic_routing():
         discretize_state_evolution(affine.state_evolution),
         LinearGaussianStateEvolution,
     )
-    nonlinear = discretize_state_evolution(_ctse_1d_zero_drift_unit_diffusion())
-    transition = nonlinear(jnp.zeros(1), None, jnp.array(0.0), jnp.array(1.0))
-    assert isinstance(transition, dist.MultivariateNormal)
+    sde = dsx.StochasticContinuousTimeStateEvolution(
+        drift=lambda x, u, t: -(x**3),
+        diffusion=FullDiffusion(jnp.array([[1.0], [0.0]])),
+    )
+    for config, jitter in [(None, 1e-6), (EulerMaruyamaConfig(1e-4), 1e-4)]:
+        evolution = discretize_state_evolution(sde, config)
+        transition = evolution(jnp.zeros(2), None, 0.0, 0.5)
+        assert isinstance(transition, dist.MultivariateNormal)
+        assert transition.covariance_matrix[1, 1] == pytest.approx(jitter)

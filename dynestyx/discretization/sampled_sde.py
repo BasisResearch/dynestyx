@@ -1,4 +1,4 @@
-"""Sample-only Diffrax transitions for one SDE interval."""
+"""Sample-only SDE transitions for one SDE interval."""
 
 import math
 from collections.abc import Callable
@@ -12,22 +12,25 @@ import numpyro.distributions as dist
 from jaxtyping import Array, PRNGKeyArray, Real
 from numpyro.distributions import constraints
 
-from dynestyx.configs.discretizer import DiffraxSampleConfig
+from dynestyx.configs.discretizer import DiffraxSampleConfig, EMScanSampleConfig
 from dynestyx.models import (
     DiscreteTimeStateEvolution,
     StochasticContinuousTimeStateEvolution,
 )
-from dynestyx.solvers import solve_diffrax_sde_interval
+from dynestyx.solvers import (
+    euler_maruyama_integrate_state_to_time,
+    solve_diffrax_sde_interval,
+)
 
 _SAMPLE_ONLY_MESSAGE = (
-    "DiffraxSampleConfig provides sampling only. It is supported by "
+    "This SDE transition provides sampling only. It is supported by "
     "DiscreteTimeSimulator, cuthbert EnKF, cuthbert bootstrap PF, and "
     "genealogy-tracing particle smoothing, but not by algorithms that require "
     "transition densities or analytic moments."
 )
 
 
-class _DiffraxTransitionDistribution(dist.Distribution):
+class _SampledSDETransitionDistribution(dist.Distribution):
     """NumPyro-compatible, sample-only distribution for one SDE interval."""
 
     arg_constraints: dict[str, constraints.Constraint] = {}
@@ -64,7 +67,7 @@ class _DiffraxTransitionDistribution(dist.Distribution):
         sample_shape: tuple[int, ...] = (),
     ) -> Array:
         if key is None:
-            raise ValueError("Diffrax sample-only transitions require a PRNG key.")
+            raise ValueError("Sample-only SDE transitions require a PRNG key.")
         sample_shape = tuple(sample_shape)
         if not sample_shape:
             return self._sample_one(
@@ -110,8 +113,8 @@ class _DiffraxTransitionDistribution(dist.Distribution):
         raise NotImplementedError(_SAMPLE_ONLY_MESSAGE)
 
 
-class _DiffraxSampleStateEvolution(DiscreteTimeStateEvolution):
-    """Sample-only state evolution selected by ``DiffraxSampleConfig``."""
+class _SampledSDEStateEvolution(DiscreteTimeStateEvolution):
+    """Sample a continuous-time SDE over a discrete observation interval."""
 
     _dynestyx_discretizer_preserves_state_shape: ClassVar[bool] = True
     cte: StochasticContinuousTimeStateEvolution
@@ -120,29 +123,44 @@ class _DiffraxSampleStateEvolution(DiscreteTimeStateEvolution):
     def __init__(
         self,
         cte: StochasticContinuousTimeStateEvolution,
-        config: DiffraxSampleConfig,
+        config: DiffraxSampleConfig | EMScanSampleConfig,
     ):
-        settings = config.sde_solver.diffeqsolve_settings
-        tol_vbt = config.sde_solver.resolved_tol_vbt
-        assert tol_vbt is not None
+        if isinstance(config, EMScanSampleConfig):
+            dt0 = config.dt0
 
-        def _sample_one(active_cte, x, u, t_now, t_next, key):
-            return solve_diffrax_sde_interval(
-                active_cte,
-                initial_state=x,
-                t0=t_now,
-                t1=t_next,
-                u=u,
-                diffeqsolve_settings=settings,
-                key=key,
-                tol_vbt=tol_vbt,
-            )
+            def _sample_one(active_cte, x, u, t_now, t_next, key):
+                state, _, _ = euler_maruyama_integrate_state_to_time(
+                    active_cte,
+                    x,
+                    t_now,
+                    key,
+                    t_next,
+                    dt0=jnp.asarray(dt0, dtype=t_now.dtype),
+                    control_path_eval=lambda _: u,
+                )
+                return state
+        else:
+            settings = config.sde_solver.diffeqsolve_settings
+            tol_vbt = config.sde_solver.resolved_tol_vbt
+            assert tol_vbt is not None
+
+            def _sample_one(active_cte, x, u, t_now, t_next, key):
+                return solve_diffrax_sde_interval(
+                    active_cte,
+                    initial_state=x,
+                    t0=t_now,
+                    t1=t_next,
+                    u=u,
+                    diffeqsolve_settings=settings,
+                    key=key,
+                    tol_vbt=tol_vbt,
+                )
 
         self.cte = cte
         self.sample_one = _sample_one
 
     def __call__(self, x, u, t_now, t_next):
-        return _DiffraxTransitionDistribution(
+        return _SampledSDETransitionDistribution(
             cte=self.cte,
             sample_one=self.sample_one,
             x=x,
