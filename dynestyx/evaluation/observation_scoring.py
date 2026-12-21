@@ -10,7 +10,7 @@ from jaxtyping import Array, Float
 
 from dynestyx.configs.scoring import ObservationScoringConfig
 from dynestyx.evaluation.scoring import EnergyScore
-from dynestyx.inference.observation_predictions import PredictedObservationOutputs
+from dynestyx.inference.filter_types import PredictedObservationOutputs
 from dynestyx.types import EvaluationResult
 from dynestyx.utils.plates import _array_has_plate_dims
 

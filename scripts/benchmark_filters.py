@@ -200,7 +200,7 @@ def public_runner(case):
     from cuthbert.ensemble_kalman.ensemble_kalman_filter import EnKFState
     from cuthbert.gaussian.kalman import KalmanFilterState
 
-    from dynestyx.inference.observation_predictions import PredictedObservationOutputs
+    from dynestyx.inference.filter_types import PredictedObservationOutputs
 
     def run(a, ys):
         times = jnp.arange(ys.shape[-2], dtype=ys.dtype)

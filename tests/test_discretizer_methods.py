@@ -27,8 +27,8 @@ from dynestyx.discretizers import (
 )
 from dynestyx.evaluation.handlers import Evaluation
 from dynestyx.evaluation.scoring import EnergyScore, GaussianLogProbScore
+from dynestyx.inference.filter_types import PredictedObservationOutputs
 from dynestyx.inference.filters import Filter
-from dynestyx.inference.observation_predictions import PredictedObservationOutputs
 from dynestyx.models import (
     ContinuousTimeStateEvolution,
     DeterministicContinuousTimeStateEvolution,
