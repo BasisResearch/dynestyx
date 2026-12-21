@@ -15,6 +15,7 @@ from dynestyx.configs.filters import (
     PrepareCombineFilterConfig,
     _FilterConfig,
 )
+from dynestyx.inference import filter_types
 from dynestyx.inference.filter_types import (
     CDPosterior,
     CombinedSteps,
@@ -22,8 +23,6 @@ from dynestyx.inference.filter_types import (
     SplitKeys,
     SplitSteps,
 )
-from dynestyx.inference.filter_types import FilterInputs as FilterInputs
-from dynestyx.inference.filter_types import FilterOutputs as FilterOutputs
 from dynestyx.inference.filter_types import (
     PredictedObservationOutputs as PredictedObservationOutputs,
 )
@@ -43,7 +42,7 @@ def step_inputs(
     ys: Shaped[Array, "time observation_dim"],
     ctrl_times: Real[Array, " control_time"] | None,
     controls: Real[Array, "control_time control_dim"] | None,
-) -> FilterInputs:
+) -> filter_types.FilterInputs:
     length = len(times)
     if not length:
         raise ValueError("Filtering requires at least one observation.")
@@ -55,7 +54,7 @@ def step_inputs(
                 "ctrl_times is required to align controls to observations."
             )
         controls = controls[jnp.searchsorted(ctrl_times, times)]
-    return FilterInputs(
+    return filter_types.FilterInputs(
         ys,
         controls,
         jnp.concatenate((controls[:1], controls[:-1])),
@@ -81,7 +80,7 @@ def _prepend[T](first: T, tail: T) -> T:
 @overload
 def run_filter_steps[P, S, O](
     algorithm: SplitSteps[P, S],
-    inputs: FilterInputs,
+    inputs: filter_types.FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O],
     *,
@@ -94,7 +93,7 @@ def run_filter_steps[P, S, O](
 @overload
 def run_filter_steps[E, S, O](
     algorithm: CombinedSteps[E, S],
-    inputs: FilterInputs,
+    inputs: filter_types.FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[S], O],
     *,
@@ -106,7 +105,7 @@ def run_filter_steps[E, S, O](
 
 def run_filter_steps[P, S, E, O](
     algorithm: SplitSteps[P, S] | CombinedSteps[E, S],
-    inputs: FilterInputs,
+    inputs: filter_types.FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O] | Callable[[S], O],
     *,
@@ -144,7 +143,7 @@ def run_filter_steps[P, S, E, O](
             return jax.vmap(project)(prefixes)
 
         def combine(
-            state: S, args: tuple[FilterInputs, PRNGKeyArray | None]
+            state: S, args: tuple[filter_types.FilterInputs, PRNGKeyArray | None]
         ) -> tuple[S, O]:
             x, k = args
             updated = fused.filter_combine(state, fused.filter_prepare(x, key=k))
@@ -178,7 +177,7 @@ def run_filter_steps[P, S, E, O](
 
 def run_split_steps[P, S, O](
     algorithm: SplitSteps[P, S],
-    inputs: FilterInputs,
+    inputs: filter_types.FilterInputs,
     gather: Callable[[P, S], O],
     init_key: PRNGKeyArray | None,
     predict_keys: Array | None,
@@ -198,7 +197,10 @@ def run_split_steps[P, S, O](
     initial = jax.tree.map(jnp.zeros_like, shape)
 
     def step(
-        filtered: S, args: tuple[FilterInputs, PRNGKeyArray | None, PRNGKeyArray | None]
+        filtered: S,
+        args: tuple[
+            filter_types.FilterInputs, PRNGKeyArray | None, PRNGKeyArray | None
+        ],
     ) -> tuple[S, O]:
         x, pred_key, upd_key = args
         predicted = jax.lax.cond(
@@ -223,7 +225,7 @@ def filter_history(
     ctrl_times: Real[Array, " control_time"] | None = None,
     ctrl_values: Real[Array, "control_time control_dim"] | None = None,
     include_initial: bool = False,
-) -> tuple[Array, FilterOutputs]:
+) -> tuple[Array, filter_types.FilterOutputs]:
     """Bind one model, scan its steps and collect its selected history."""
     if config.requires_key and key is None:
         raise ValueError(
@@ -244,7 +246,7 @@ def filter_history(
 
     def gather(*step):
         output = config.gather_outputs(*step)
-        if not isinstance(output, FilterOutputs):
+        if not isinstance(output, filter_types.FilterOutputs):
             raise TypeError("gather_outputs must return FilterOutputs.")
         if jnp.ndim(output.log_normalizing_constant) != 0:
             raise ValueError("Expected a scalar cumulative log likelihood per step.")
@@ -273,14 +275,14 @@ def filter_history(
 
 
 def filter_distributions(
-    outputs: FilterOutputs | CDPosterior | CuthbertState,
+    outputs: filter_types.FilterOutputs | CDPosterior | CuthbertState,
     config: _FilterConfig,
     plate_shapes: tuple[int, ...] = (),
     *,
     continuous_time: bool,
 ) -> list[Distribution]:
     """Construct per-time beliefs from the representation selected by the projection."""
-    if isinstance(outputs, FilterOutputs):
+    if isinstance(outputs, filter_types.FilterOutputs):
         outputs = outputs.belief
     if isinstance(outputs, CDPosterior):
         return _posterior_sequence_to_dists(

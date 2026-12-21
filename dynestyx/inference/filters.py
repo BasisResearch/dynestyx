@@ -48,10 +48,10 @@ from dynestyx.inference.enkf_localization import (
     resolve_enkf_localization,
 )
 from dynestyx.inference.filter_interface import (
-    FilterOutputs,
     filter_distributions,
     filter_history,
 )
+from dynestyx.inference.filter_types import FilterOutputs
 from dynestyx.inference.hmm_filters import compute_hmm_filter
 from dynestyx.inference.observation_predictions import (
     PredictedObservationOutputs,

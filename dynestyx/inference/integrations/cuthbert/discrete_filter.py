@@ -33,8 +33,8 @@ from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
 )
-from dynestyx.inference.filter_interface import FilterInputs as CuthbertInputs
 from dynestyx.inference.filter_interface import _legacy_filter_result, filter_history
+from dynestyx.inference.filter_types import FilterInputs as CuthbertInputs
 from dynestyx.inference.filter_types import FilterObservations
 from dynestyx.inference.integrations.utils import (
     squeeze_leading_singletons,

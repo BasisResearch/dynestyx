@@ -13,10 +13,10 @@ from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
 import dynestyx as dsx
 from dynestyx import configs
 from dynestyx.inference.filter_interface import (
-    FilterOutputs,
     run_filter_steps,
     step_inputs,
 )
+from dynestyx.inference.filter_types import FilterOutputs
 from dynestyx.inference.integrations.cd_dynamax.utils import dsx_to_cd_dynamax
 from dynestyx.inference.integrations.cuthbert.discrete_filter import (
     build_cuthbert_filter,
