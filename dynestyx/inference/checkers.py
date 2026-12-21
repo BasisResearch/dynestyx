@@ -8,7 +8,6 @@ import numpyro
 from jaxtyping import Array, Real, Shaped
 
 from dynestyx.configs.filters import (
-    BaseFilterConfig,
     ContinuousTimeConfigs,
     ContinuousTimeDPFConfig,
     DiscreteTimeConfigs,
@@ -16,6 +15,7 @@ from dynestyx.configs.filters import (
     HMMConfigs,
     KFConfig,
     PFConfig,
+    _FilterConfig,
 )
 from dynestyx.configs.smoother import (
     BaseSmootherConfig,
@@ -105,7 +105,7 @@ def _validate_batched_plate_alignment(
 
 
 def _validate_missing_observation_support(
-    config: BaseFilterConfig | BaseSmootherConfig,
+    config: _FilterConfig | BaseSmootherConfig,
     *,
     obs_values: Real[Array, "*obs_value_shape"],
     mode: Literal["filter", "smoother"],

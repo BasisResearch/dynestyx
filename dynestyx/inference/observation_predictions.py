@@ -15,12 +15,12 @@ import numpyro.distributions as dist
 from jaxtyping import Array, Float, Real
 
 from dynestyx.configs.filters import (
-    BaseFilterConfig,
     ContinuousTimeEKFConfig,
     ContinuousTimeEnKFConfig,
     ContinuousTimeKFConfig,
     ContinuousTimeUKFConfig,
     EnKFConfig,
+    _FilterConfig,
 )
 from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
@@ -175,7 +175,7 @@ def _observation_noise_covariance_sequence(
 
 
 def wants_observation_prediction_diagnostics(
-    filter_config: BaseFilterConfig,
+    filter_config: _FilterConfig,
 ) -> bool:
     """Return whether the filter should collect predictive observations."""
     return filter_config.include_predicted_observations
@@ -435,7 +435,7 @@ def extract_filter_predictions(
     posterior: Any,
     *,
     dynamics: DynamicalModel,
-    filter_config: BaseFilterConfig,
+    filter_config: _FilterConfig,
     obs_times: Real[Array, "... time"],
     ctrl_values: Real[Array, "... control_time control_dim"]
     | Real[Array, "... control_time"]
@@ -487,7 +487,7 @@ def extract_filter_predictions(
 def add_observation_prediction_sites(
     name: str,
     *,
-    filter_config: BaseFilterConfig,
+    filter_config: _FilterConfig,
     predictions: PredictedObservationOutputs | None,
 ) -> None:
     """Record requested canonical predicted observations to the trace."""

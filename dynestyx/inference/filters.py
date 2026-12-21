@@ -38,6 +38,7 @@ from dynestyx.configs.filters import (
     PrepareCombineFilterConfig,
     TaperCovarianceFn,
     UKFConfig,
+    _FilterConfig,
 )
 from dynestyx.handlers import (
     HandlesSelf,
@@ -272,12 +273,12 @@ class Filter(BaseLogFactorAdder):
             is continuous-time or discrete-time.
     """
 
-    filter_config: BaseFilterConfig | None = None
+    filter_config: _FilterConfig | None = None
     marginal_loglik: Real[Array, "*plate"] | None = dataclasses.field(
         default=None, repr=False, init=False
     )
     filtered_states: object = dataclasses.field(default=None, repr=False, init=False)
-    _filter_config_used: BaseFilterConfig | None = dataclasses.field(
+    _filter_config_used: _FilterConfig | None = dataclasses.field(
         default=None, repr=False, init=False
     )
     predicted_observations: PredictedObservationOutputs | None = dataclasses.field(
@@ -321,7 +322,7 @@ class Filter(BaseLogFactorAdder):
             if self.filter_config is not None
             else _default_filter_config(dynamics)
         )
-        if isinstance(config, BaseFilterConfig):
+        if isinstance(config, _FilterConfig):
             obs_values = _validate_missing_observation_support(
                 config,
                 obs_values=obs_values,
@@ -447,7 +448,7 @@ class Filter(BaseLogFactorAdder):
 
     def _finish_custom(
         self,
-        config: BaseFilterConfig,
+        config: _FilterConfig,
         outputs: FilterOutputs,
         plate_shapes: tuple[int, ...],
     ) -> list[numpyro.distributions.Distribution]:
@@ -514,7 +515,7 @@ class Filter(BaseLogFactorAdder):
         self,
         name: str,
         dynamics: DynamicalModel,
-        config: BaseFilterConfig,
+        config: _FilterConfig,
         *,
         key: PRNGKeyArray | None,
         plate_shapes: tuple[int, ...],
