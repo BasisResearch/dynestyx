@@ -1,4 +1,4 @@
-"""Filter configuration dataclasses. Shared by dispatchers and integration backends."""
+"""Filter configurations shared by dispatchers and integration backends."""
 
 import abc
 import dataclasses
@@ -7,6 +7,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any, ClassVar, Literal, Protocol
 
+import equinox as eqx
 import jax.numpy as jnp
 import jax.random as jr
 from cuthbert.inference import Filter as CuthbertFilter
@@ -186,7 +187,7 @@ class EnKFLocalizationFunctions:
 
 @dataclasses.dataclass(frozen=True)
 class BaseFilterConfig(abc.ABC):
-    r"""Shared configuration options inherited by all filter configs.
+    r"""Shared configuration options for dataclass-based filter configs.
 
     You do not instantiate this class directly; use one of the concrete
     subclasses (e.g. `KFConfig`, `PFConfig`).
@@ -270,9 +271,7 @@ class BaseFilterConfig(abc.ABC):
     crn_seed: PRNGKeyArray | None = None
 
 
-def _require_steps(
-    config: BaseFilterConfig, base: type, names: tuple[str, ...]
-) -> None:
+def _require_steps(config: object, base: type, names: tuple[str, ...]) -> None:
     missing = [
         name for name in names if getattr(type(config), name) is getattr(base, name)
     ]
@@ -282,13 +281,56 @@ def _require_steps(
         )
 
 
-@dataclasses.dataclass(frozen=True, kw_only=True)
-class PredictUpdateFilterConfig[Prior, Filtered](BaseFilterConfig):
+class PredictUpdateFilterConfig[Prior, Filtered](eqx.Module):
     """Implement prediction, update, and a projection of each completed step.
+
+    Declare trainable arrays as Equinox fields on the subclass. The shared
+    recording and backend settings have the same defaults as BaseFilterConfig.
 
     The default builder binds the current model once per filter run. Override it
     to return an existing split filter or precompute model-dependent quantities.
     """
+
+    extra_filter_kwargs: dict = eqx.field(default_factory=dict, kw_only=True)
+    warn: bool = eqx.field(default=True, kw_only=True, static=True)
+    record_filtered_states_mean: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_states_cov: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_states_cov_diag: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_particles: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_log_weights: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_states_chol_cov: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    include_predicted_observations: bool = eqx.field(
+        default=True, kw_only=True, static=True
+    )
+    record_predicted_observations_mean: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_predicted_observations_cov: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_predicted_observations_ensemble: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_marginal_loglik: bool = eqx.field(default=False, kw_only=True, static=True)
+    record_max_elems: int = eqx.field(default=100_000, kw_only=True, static=True)
+    filter_source: FilterSource | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    requires_key: ClassVar[bool] = False
+    cov_rescaling: float | None = eqx.field(default=None, kw_only=True)
+    crn_seed: PRNGKeyArray | None = eqx.field(default=None, kw_only=True)
 
     def initialize(
         self,
@@ -339,6 +381,9 @@ class PredictUpdateFilterConfig[Prior, Filtered](BaseFilterConfig):
     def gather_outputs(self, prior: Prior, filtered: Filtered, /) -> FilterOutputs:
         """Select the evidence, belief, and diagnostics to retain for this observation."""
         ...
+
+
+_FilterConfig = BaseFilterConfig | PredictUpdateFilterConfig
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -1143,7 +1188,7 @@ class HMMConfig(BaseFilterConfig):
 HMMConfigs: tuple[type, ...] = (HMMConfig,)
 
 
-def _config_to_record_kwargs(config: BaseFilterConfig) -> dict:
+def _config_to_record_kwargs(config: _FilterConfig) -> dict:
     """Build record_kwargs dict from config. Config must have all record_* fields."""
     if isinstance(config, HMMConfig):
         return {
