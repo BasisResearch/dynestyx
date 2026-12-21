@@ -297,15 +297,8 @@ def _require_steps(config: object, base: type, names: tuple[str, ...]) -> None:
         )
 
 
-class PredictUpdateFilterConfig[Prior, Filtered](eqx.Module):
-    """Implement prediction, update, and a projection of each completed step.
-
-    Declare trainable arrays as Equinox fields on the subclass. The shared
-    recording and backend settings have the same defaults as BaseFilterConfig.
-
-    The default builder binds the current model once per filter run. Override it
-    to return an existing split filter or precompute model-dependent quantities.
-    """
+class _CustomFilterConfig(eqx.Module):
+    """Common options for custom filter modules."""
 
     extra_filter_kwargs: dict = eqx.field(default_factory=dict, kw_only=True)
     warn: bool = eqx.field(default=True, kw_only=True, static=True)
@@ -347,6 +340,17 @@ class PredictUpdateFilterConfig[Prior, Filtered](eqx.Module):
     requires_key: ClassVar[bool] = False
     cov_rescaling: float | None = eqx.field(default=None, kw_only=True)
     crn_seed: PRNGKeyArray | None = eqx.field(default=None, kw_only=True)
+
+
+class PredictUpdateFilterConfig[Prior, Filtered](_CustomFilterConfig):
+    """Implement prediction, update, and a projection of each completed step.
+
+    Declare trainable arrays as Equinox fields on the subclass. The shared
+    recording and backend settings have the same defaults as BaseFilterConfig.
+
+    The default builder binds the current model once per filter run. Override it
+    to return an existing split filter or precompute model-dependent quantities.
+    """
 
     def initialize(
         self,
@@ -399,19 +403,16 @@ class PredictUpdateFilterConfig[Prior, Filtered](eqx.Module):
         ...
 
 
-_FilterConfig = BaseFilterConfig | PredictUpdateFilterConfig
-
-
-@dataclasses.dataclass(frozen=True, kw_only=True)
-class PrepareCombineFilterConfig[Prepared, Filtered](BaseFilterConfig):
+class PrepareCombineFilterConfig[Prepared, Filtered](_CustomFilterConfig):
     """Implement Cuthbert-style preparation, combination, and output projection.
 
-    Alternatively override build_filter(model) to return a Cuthbert filter.
+    Declare trainable arrays as Equinox fields on the subclass. You can override
+    build_filter(model) to return an existing Cuthbert filter.
     Set parallel=True to request associative execution. Method-defined filters
     declare associative=True on their class when their combine supports it.
     """
 
-    parallel: bool = False
+    parallel: bool = eqx.field(default=False, kw_only=True, static=True)
     associative: ClassVar[bool] = False
 
     def init_prepare(
@@ -454,6 +455,11 @@ class PrepareCombineFilterConfig[Prepared, Filtered](BaseFilterConfig):
     def gather_outputs(self, filtered: Filtered, /) -> FilterOutputs:
         """Select the evidence, belief, and diagnostics to retain for this observation."""
         ...
+
+
+_FilterConfig = (
+    BaseFilterConfig | PredictUpdateFilterConfig | PrepareCombineFilterConfig
+)
 
 
 @dataclasses.dataclass(frozen=True)
