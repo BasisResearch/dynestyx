@@ -1,7 +1,7 @@
 import dataclasses
 import math
 from collections.abc import Callable
-from typing import Literal
+from typing import ClassVar, Literal
 
 import jax.numpy as jnp
 from jax.typing import ArrayLike
@@ -26,17 +26,44 @@ class BaseMCMCConfig:
             Supported values are `"numpyro"` and `"blackjax"`.
         init_strategy (callable): NumPyro initialization strategy used when
             constructing unconstrained initial parameters.
+        postprocess_batch_size (int): Maximum number of posterior draws
+            BlackJAX postprocesses together within a chain. Must be positive.
+        verbose (bool): Report phase timings and show the NumPyro progress bar.
+            Defaults to True.
     """
+
+    _requires_gradients: ClassVar[bool] = True
 
     num_samples: int
     num_warmup: int
     num_chains: int
     mcmc_source: MCMCSource
     init_strategy: Callable = init_to_sample
+    postprocess_batch_size: int = dataclasses.field(default=128, kw_only=True)
+    verbose: bool = dataclasses.field(default=True, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.postprocess_batch_size, int)
+            or self.postprocess_batch_size < 1
+        ):
+            raise ValueError("postprocess_batch_size must be a positive integer")
 
 
 @dataclasses.dataclass
-class HMCConfig(BaseMCMCConfig):
+class _BaseHamiltonianConfig(BaseMCMCConfig):
+    forward_mode_differentiation: bool = dataclasses.field(default=False, kw_only=True)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.forward_mode_differentiation and self.mcmc_source == "blackjax":
+            raise ValueError(
+                "forward_mode_differentiation=True requires mcmc_source='numpyro'"
+            )
+
+
+@dataclasses.dataclass
+class HMCConfig(_BaseHamiltonianConfig):
     """Hamiltonian Monte Carlo (HMC) configuration.
 
     Attributes:
@@ -47,6 +74,9 @@ class HMCConfig(BaseMCMCConfig):
             Defaults to ``True``. Set to ``False`` to use a fixed ``step_size``
             and identity mass matrix (useful when warmup is expensive or the
             step size is known in advance).
+        forward_mode_differentiation (bool): Use forward-mode derivatives during
+            initialization and sampling, for example with dynamic JAX loops.
+            Defaults to False (reverse mode). True requires the NumPyro backend.
     """
 
     step_size: float = 1e-2
@@ -55,17 +85,21 @@ class HMCConfig(BaseMCMCConfig):
 
 
 @dataclasses.dataclass
-class NUTSConfig(BaseMCMCConfig):
+class NUTSConfig(_BaseHamiltonianConfig):
     """No-U-Turn Sampler (NUTS) configuration.
 
     Attributes:
         target_acceptance_rate (float): Target acceptance probability used
             during warmup. Must lie strictly between zero and one.
+        forward_mode_differentiation (bool): Use forward-mode derivatives during
+            initialization and sampling, for example with dynamic JAX loops.
+            Defaults to False (reverse mode). True requires the NumPyro backend.
     """
 
     target_acceptance_rate: float = 0.8
 
     def __post_init__(self) -> None:
+        super().__post_init__()
         if not 0.0 < self.target_acceptance_rate < 1.0:
             raise ValueError("target_acceptance_rate must be between 0 and 1")
 
@@ -74,12 +108,15 @@ class NUTSConfig(BaseMCMCConfig):
 class _BaseAdaptiveRandomWalkConfig(BaseMCMCConfig):
     """Shared options and validation for adaptive random-walk samplers."""
 
+    _requires_gradients: ClassVar[bool] = False
+
     mcmc_source: MCMCSource = "blackjax"
     initial_proposal_scale: ArrayLike = 1.0
     target_acceptance_rate: float = 0.44
     adaptation_rate: float = 0.5
 
     def __post_init__(self) -> None:
+        super().__post_init__()
         if self.mcmc_source != "blackjax":
             raise ValueError(
                 f"{type(self).__name__} only supports mcmc_source='blackjax'"

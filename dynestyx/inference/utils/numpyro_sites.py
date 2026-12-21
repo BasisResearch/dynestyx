@@ -23,6 +23,13 @@ from dynestyx.inference.integrations.utils import covariance_from_cholesky
 from dynestyx.utils.recording import _should_record_field
 
 
+def register_likelihood_sites(name: str, loglik: jax.Array, *, record: bool) -> None:
+    """Score the observations and optionally expose their likelihood as a draw."""
+    numpyro.factor(f"{name}_marginal_log_likelihood", loglik)
+    if record:
+        numpyro.deterministic(f"{name}_marginal_loglik", loglik)
+
+
 def register_filter_sites(
     name: str,
     marginal_loglik: Real[Array, "*plate"],
@@ -32,8 +39,8 @@ def register_filter_sites(
     """Register the likelihood and requested outputs from a filter run.
 
     The marginal log likelihood is recorded as a factor in the NumPyro model
-    and deterministic site. Other fields are recorded as a deterministic site
-    if they are marked as `True` in the corresponding `record_*` field of the config,
+    and optionally returned as a deterministic site. Other fields are recorded
+    if their corresponding `record_*` flag is `True`,
     or if their size does not exceed `record_max_elems` and `record_*` is `None`.
 
     Args:
@@ -46,8 +53,9 @@ def register_filter_sites(
     Returns:
         None.
     """
-    numpyro.factor(f"{name}_marginal_log_likelihood", marginal_loglik)
-    numpyro.deterministic(f"{name}_marginal_loglik", marginal_loglik)
+    register_likelihood_sites(
+        name, marginal_loglik, record=filter_config.record_marginal_loglik
+    )
 
     if isinstance(filter_config, HMMConfig):
         return
@@ -73,10 +81,8 @@ def register_hmm_filter_sites(
 ) -> None:
     """Register the likelihood and requested outputs from an HMM filter run.
 
-    The `loglik` is recorded as a factor and deterministic site. Other fields
-    are recorded as a deterministic site if they are marked as `True` in the
-    corresponding `record_*` field of the config, or if their size does not
-    exceed `record_max_elems` and `record_*` is `None`.
+    The likelihood factor always scores the observations. The config selects
+    which deterministic outputs to return and applies the per-field size limit.
 
     Args:
         name: Prefix for each NumPyro site name.
@@ -87,8 +93,7 @@ def register_hmm_filter_sites(
     Returns:
         None.
     """
-    numpyro.factor(f"{name}_marginal_log_likelihood", loglik)
-    numpyro.deterministic(f"{name}_marginal_loglik", loglik)
+    register_likelihood_sites(name, loglik, record=filter_config.record_marginal_loglik)
 
     record_max_elems = filter_config.record_max_elems
 
@@ -112,8 +117,8 @@ def register_smoother_sites(
     """Register the likelihood and requested outputs from a smoother run.
 
     The marginal log likelihood is recorded as a factor in the NumPyro model
-    and deterministic site. Other fields are recorded as a deterministic site
-    if they are marked as `True` in the corresponding `record_*` field of the config,
+    and optionally returned as a deterministic site. Other fields are recorded
+    if their corresponding `record_*` flag is `True`,
     or if their size does not exceed `record_max_elems` and `record_*` is `None`.
 
     Args:
@@ -126,8 +131,9 @@ def register_smoother_sites(
     Returns:
         None.
     """
-    numpyro.factor(f"{name}_marginal_log_likelihood", marginal_loglik)
-    numpyro.deterministic(f"{name}_marginal_loglik", marginal_loglik)
+    register_likelihood_sites(
+        name, marginal_loglik, record=smoother_config.record_marginal_loglik
+    )
 
     record_kwargs = _config_to_smoother_record_kwargs(smoother_config)
 

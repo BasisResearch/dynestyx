@@ -69,8 +69,8 @@ transition.log_prob(state)
 ```
 
 `log_prob` is available when the configuration provides a transition density.
-`EulerMaruyamaConfig` provides the density of its Gaussian approximation;
-`DiffraxSampleConfig` only samples.
+`EulerMaruyamaConfig` provides the density of its one-step Gaussian approximation.
+`EMScanSampleConfig` and `DiffraxSampleConfig` provide transition samples.
 
 For dense all-pairs scores, [map over the transition distributions](../models/core/discrete_time_state_evolution.md#all-pairs-transition-scores).
 For missing observations, use [masked_observation_log_prob](../models/core/observation_model.md#masked_observation_log_prob).
@@ -83,7 +83,8 @@ With no configuration, the method is chosen as follows:
   produce a Gaussian transition centered at the numerical flow endpoint.
 - Models with an `AffineDrift`, constant diffusion, and no potential are
   discretized exactly.
-- Other SDE models use Euler--Maruyama discretization.
+- Other SDE models use `EulerMaruyamaConfig(covariance_jitter=1e-6)`.
+  Pass `EulerMaruyamaConfig()` explicitly for zero jitter.
 
 An explicit `dsx.configs.ODEFlowConfig()` defaults to zero jitter and
 produces a Delta transition. To customize the solver, pass a

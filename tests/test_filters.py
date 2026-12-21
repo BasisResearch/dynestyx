@@ -1,3 +1,4 @@
+import jax
 import jax.numpy as jnp
 import jax.random as jr
 import numpyro
@@ -15,6 +16,7 @@ from dynestyx.configs.filters import (
     EnKFConfig,
     KFConfig,
     PFConfig,
+    PFResamplingConfig,
 )
 from dynestyx.inference.filters import Filter
 from dynestyx.inference.integrations.cuthbert.discrete import (
@@ -206,6 +208,30 @@ def test_compute_cuthbert_filter_returns_observation_aligned_states(filter_confi
         assert states.chol_cov is not None, "states.chol_cov is None"
         assert states.chol_cov.shape[0] == len(obs_times)
         assert_finite(states.chol_cov, where="states.chol_cov")
+
+
+def test_cuthbert_pf_resampling_alpha():
+    def loglik(coefficient, alpha):
+        value, _ = compute_cuthbert_filter(
+            _make_discrete_lti_dynamics(coefficient),
+            PFConfig(
+                n_particles=16,
+                ess_threshold_ratio=1.0,
+                resampling_method=PFResamplingConfig(alpha=alpha),
+            ),
+            key=jr.PRNGKey(2),
+            obs_times=jnp.arange(3.0),
+            obs_values=jnp.array([[0.0], [0.5], [-0.25]]),
+        )
+        return value
+
+    value_and_grad = jax.value_and_grad(loglik)
+    full_value, full_grad = value_and_grad(0.35, 1.0)
+    zero_value, zero_grad = value_and_grad(0.35, 0.0)
+
+    assert jnp.allclose(full_value, zero_value)
+    assert jnp.isfinite(full_grad) & jnp.isfinite(zero_grad)
+    assert not jnp.isclose(full_grad, zero_grad)
 
 
 def test_compute_cuthbert_filter_can_return_raw_cuthbert_states():
@@ -506,6 +532,7 @@ def test_cuthbert_enkf_records_filtered_gaussian_sites():
     filter_config = EnKFConfig(
         n_particles=16,
         filter_source="cuthbert",
+        record_marginal_loglik=True,
         record_filtered_states_mean=True,
         record_filtered_states_cov=True,
         record_filtered_states_cov_diag=True,
@@ -558,7 +585,7 @@ def test_cuthbert_enkf_fixed_crn_seed_is_deterministic():
         with trace() as tr, seed(rng_seed=seed_key):
             with Filter(filter_config=filter_config):
                 substituted(obs_times=obs_times, obs_values=obs_values)
-        return tr["f_marginal_loglik"]["value"]
+        return tr["f_marginal_log_likelihood"]["fn"].log_factor
 
     assert jnp.isclose(_run(jr.PRNGKey(1)), _run(jr.PRNGKey(2)))
 
@@ -573,7 +600,7 @@ def test_cuthbert_enkf_crn_seed_none_uses_numpyro_seed():
         with Filter(filter_config=EnKFConfig(n_particles=16, crn_seed=None)):
             substituted(obs_times=obs_times, obs_values=obs_values)
 
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 def test_default_discrete_filter_uses_cuthbert_enkf_on_nonlinear_model():
@@ -596,7 +623,7 @@ def test_default_discrete_filter_uses_cuthbert_enkf_on_nonlinear_model():
         with Filter():
             substituted(obs_times=obs_times, obs_values=obs_values)
 
-    assert jnp.isfinite(tr["f_marginal_loglik"]["value"])
+    assert jnp.isfinite(tr["f_marginal_log_likelihood"]["fn"].log_factor)
 
 
 # --- sparse H (LinearGaussianObservation) ----------------------------------

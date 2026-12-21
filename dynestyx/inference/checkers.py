@@ -10,6 +10,7 @@ from jaxtyping import Array, Real, Shaped
 from dynestyx.configs.filters import (
     BaseFilterConfig,
     ContinuousTimeConfigs,
+    ContinuousTimeDPFConfig,
     DiscreteTimeConfigs,
     EnKFConfig,
     HMMConfigs,
@@ -110,10 +111,18 @@ def _validate_missing_observation_support(
     mode: Literal["filter", "smoother"],
 ) -> Real[Array, "*obs_value_shape"]:
     """Reject unsupported NaN-valued observations for filter/smoother backends."""
+    if (
+        mode == "filter"
+        and isinstance(config, ContinuousTimeConfigs)
+        and not isinstance(config, ContinuousTimeDPFConfig)
+    ):
+        return obs_values
+    if mode == "smoother" and isinstance(config, ContinuousTimeSmootherConfigs):
+        return obs_values
+
     has_missing = jnp.any(jnp.isnan(obs_values))
 
     if mode == "filter":
-        continuous_types = ContinuousTimeConfigs
         discrete_types = DiscreteTimeConfigs
         exact_supported_types = (KFConfig, EnKFConfig)
         exact_supported_msg = (
@@ -121,13 +130,12 @@ def _validate_missing_observation_support(
             "cuthbert KFConfig and EnKFConfig filters."
         )
         cd_dynamax_msg = (
-            "CD-Dynamax filters do not support NaNs in obs_values. "
+            "Discrete-time CD-Dynamax filters do not support NaNs in obs_values. "
             "Missing observations via NaNs currently require a cuthbert-backed "
             "discrete-time filter."
         )
         fallback_label = "filter"
     elif mode == "smoother":
-        continuous_types = ContinuousTimeSmootherConfigs
         discrete_types = DiscreteTimeSmootherConfigs
         exact_supported_types = (KFSmootherConfig, EnRTSSmootherConfig)
         exact_supported_msg = (
@@ -135,7 +143,7 @@ def _validate_missing_observation_support(
             "cuthbert KFSmootherConfig and EnRTSSmootherConfig smoothers."
         )
         cd_dynamax_msg = (
-            "CD-Dynamax smoothers do not support NaNs in obs_values. "
+            "Discrete-time CD-Dynamax smoothers do not support NaNs in obs_values. "
             "Missing observations via NaNs currently require a cuthbert-backed "
             "discrete-time smoother."
         )
@@ -145,8 +153,13 @@ def _validate_missing_observation_support(
             f"Unexpected missing-observation validation mode: {mode!r}"
         )
 
-    if isinstance(config, continuous_types):
-        return _raise_now_or_error_if(obs_values, has_missing, cd_dynamax_msg)
+    if isinstance(config, ContinuousTimeDPFConfig):
+        return _raise_now_or_error_if(
+            obs_values,
+            has_missing,
+            "ContinuousTimeDPFConfig does not support NaNs in obs_values. "
+            "For Gaussian observations, use a continuous-time KF, EKF, UKF, or EnKF.",
+        )
 
     if mode == "filter" and isinstance(config, HMMConfigs):
         return obs_values

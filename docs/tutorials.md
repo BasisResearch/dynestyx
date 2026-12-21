@@ -13,6 +13,12 @@ Welcome to the `dynestyx` examples page
 
 <div class="grid cards" markdown>
 
+-   ![Daily influenza cases above four MCMC traces and a posterior histogram for the duration of temporary immunity](assets/gallery/particle_mcmc_influenza.png)
+
+    **[Particle MCMC for an influenza outbreak](tutorials/state_space_models/particle_mcmc_influenza.ipynb)**
+
+    Particle MCMC for epidemiology, adapted from the MFIIDD online course’s Julia example.
+
 -   ![Latent trajectory above observed Poisson counts and their expected rate](assets/gallery/sde_non_gaussian_observations.png)
 
     **[SDEs with non-Gaussian observations](tutorials/sde_non_gaussian_observations.ipynb)**
@@ -210,6 +216,13 @@ Welcome to the `dynestyx` examples page
 #### Parameter inference and identifiability
 
 <div class="grid cards" markdown>
+
+-   ![Noisy observations over the central ODE trajectory and a joint scatter of EnKF-based posterior draws along the exchange-rate ridge](assets/gallery/two_compartment_pk_nuts.png)
+
+    **[Two-compartment pharmacokinetics with NUTS](deep_dives/two_compartment_pk_nuts.ipynb)**
+
+    See how Dynestyx explores a posterior ridge caused by weak parameter
+    identifiability in a stiff two-compartment pharmacokinetic (PK) model.
 
 -   ![Gradient matching takes 4.65 seconds and EnKF takes 116.35 seconds in one full-state, low-noise run](assets/gallery/l63_speedup_dirac_vs_enkf.png)
 

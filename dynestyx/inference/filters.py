@@ -90,6 +90,7 @@ from dynestyx.inference.utils.distribution_utils import (
 from dynestyx.inference.utils.numpyro_sites import (
     register_filter_sites,
     register_hmm_filter_sites,
+    register_likelihood_sites,
 )
 from dynestyx.inference.utils.plate_utils import (
     _array_plate_axis,
@@ -484,8 +485,9 @@ class Filter(BaseLogFactorAdder):
                 config, (SplitFilterConfig, CombineFilterConfig)
             ):
                 # TODO: support per-field recording for batched (plate) states
-                numpyro.factor(f"{site_name}_marginal_log_likelihood", marginal_loglik)
-                numpyro.deterministic(f"{site_name}_marginal_loglik", marginal_loglik)
+                register_likelihood_sites(
+                    site_name, marginal_loglik, record=config.record_marginal_loglik
+                )
             else:
                 register_filter_sites(site_name, marginal_loglik, states, config)
             add_observation_prediction_sites(

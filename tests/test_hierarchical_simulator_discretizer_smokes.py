@@ -351,7 +351,7 @@ def test_plate_conditioning_discrete_single_and_nested(caplog):
         with trace() as tr, seed(rng_seed=jr.PRNGKey(3)):
             _plate_discrete_lti_model(obs_times=t, obs_values=obs_single, M=2)
     assert re.search("KFConfig", caplog.text)
-    assert_finite(tr["f_marginal_loglik"]["value"], (2,))
+    assert_finite(tr["f_marginal_log_likelihood"]["fn"].log_factor, (2,))
 
     with DiscreteTimeSimulator(), caplog.at_level(logging.INFO, logger="dynestyx"):
         with trace() as tr, seed(rng_seed=jr.PRNGKey(4)):
@@ -359,7 +359,7 @@ def test_plate_conditioning_discrete_single_and_nested(caplog):
                 obs_times=t, obs_values=obs_nested, G=2, M=2
             )
     assert re.search("KFConfig", caplog.text)
-    assert_finite(tr["f_marginal_loglik"]["value"], (2, 2))
+    assert_finite(tr["f_marginal_log_likelihood"]["fn"].log_factor, (2, 2))
 
 
 def test_plate_conditioning_ode_single(caplog):
@@ -369,7 +369,7 @@ def test_plate_conditioning_ode_single(caplog):
         with trace() as tr, seed(rng_seed=jr.PRNGKey(5)):
             _plate_continuous_ode_model(obs_times=t, obs_values=obs, M=2)
     assert re.search("ODEFlowConfig", caplog.text)
-    assert_finite(tr["f_marginal_loglik"]["value"], (2,))
+    assert_finite(tr["f_marginal_log_likelihood"]["fn"].log_factor, (2,))
 
 
 def test_plate_nonlinear_discrete_single_sample_under_plate():
@@ -420,7 +420,7 @@ def test_plate_sde_conditioning_supplies_default_filter(caplog):
         with trace() as tr, seed(rng_seed=jr.PRNGKey(6)):
             _plate_continuous_sde_model(obs_times=t, obs_values=obs, M=2)
     assert re.search("KFConfig", caplog.text)
-    assert_finite(tr["f_marginal_loglik"]["value"], (2,))
+    assert_finite(tr["f_marginal_log_likelihood"]["fn"].log_factor, (2,))
 
 
 def test_plate_rollout_discrete_gaussian_pf_hmm():
@@ -870,7 +870,11 @@ def test_nested_plate_discretizer_filter_rollout_shapes():
     obs = tr["f_observations"]["value"][:, :, 0]
 
     with DiscreteTimeSimulator():
-        with Filter(filter_config=EKFConfig(filter_source="cuthbert")):
+        with Filter(
+            filter_config=EKFConfig(
+                filter_source="cuthbert", record_marginal_loglik=True
+            )
+        ):
             with Discretizer():
                 with trace() as tr, seed(rng_seed=jr.PRNGKey(21)):
                     _nested_plate_continuous_for_discretizer_model(
@@ -911,6 +915,7 @@ def test_nested_plate_continuous_sde_enkf_shapes():
 
     with Filter(
         filter_config=ContinuousTimeEnKFConfig(
+            record_marginal_loglik=True,
             n_particles=8,
             crn_seed=jr.PRNGKey(32),
         )
