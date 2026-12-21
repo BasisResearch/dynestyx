@@ -194,10 +194,10 @@ Each defaults to `None`, which means to use the value defined by the path.
 | `state` | Transition, drift, and diffusion | `None`, `"left"`, `"right"` |
 | `observation` | Observation distribution | `None`, `"left"`, `"right"`, and for discrete models `"previous_transition"` |
 
-Define the evaluation rule for the three choices shared by all fields as
+For a control path $u$ and time $t$, define the evaluation rule
 
 $$
-\mathcal E_{\alpha}[u](t)=
+\mathcal E_{\alpha}(u,t)=
 \begin{cases}
 u(t) & \alpha=\mathrm{None},\\
 \displaystyle\lim_{\epsilon\downarrow0} u(t-\epsilon) & \alpha=\mathrm{left},\\
@@ -205,14 +205,14 @@ u(t) & \alpha=\mathrm{None},\\
 \end{cases}
 $$
 
-For these choices the controls in the model equations are
+Applying this rule independently to each field gives
 
 $$
-u^{\mathrm{init}}(t_0)=\mathcal E_{\alpha_0}[u](t_0),
-\qquad
-u^{\mathrm{state}}(t)=\mathcal E_{\alpha_x}[u](t),
-\qquad
-u^{\mathrm{obs}}(t_k)=\mathcal E_{\alpha_y}[u](t_k).
+\begin{aligned}
+u^{\mathrm{init}}(t_0) &= \mathcal E_{\alpha_0}(u,t_0),\\
+u^{\mathrm{state}}(t) &= \mathcal E_{\alpha_x}(u,t),\\
+u^{\mathrm{obs}}(t_k) &= \mathcal E_{\alpha_y}(u,t_k).
+\end{aligned}
 $$
 
 A continuous callable has the same value from either side at interior times.
