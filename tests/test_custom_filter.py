@@ -11,7 +11,11 @@ from jaxtyping import PRNGKeyArray
 from numpyro.handlers import seed, trace
 
 import dynestyx as dsx
-from dynestyx.configs import CombineFilterConfig, KFConfig, SplitFilterConfig
+from dynestyx.configs import (
+    KFConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
+)
 from dynestyx.inference.filter_interface import FilterInputs, FilterOutputs, SplitFilter
 from dynestyx.inference.observation_predictions import PredictedObservationOutputs
 
@@ -32,7 +36,7 @@ def make_model(a):
     )
 
 
-class LinearSplit(SplitFilterConfig[Belief, Belief]):
+class LinearSplit(PredictUpdateFilterConfig[Belief, Belief]):
     def initialize(self, model, inputs, *, key):
         prior = model.initial_condition
         return Belief(prior.mean, prior.covariance_matrix, jnp.array(0.0))
@@ -57,7 +61,7 @@ class LinearSplit(SplitFilterConfig[Belief, Belief]):
         return gather(filtered)
 
 
-class LinearCombine(CombineFilterConfig[FilterInputs, Belief]):
+class LinearCombine(PrepareCombineFilterConfig[FilterInputs, Belief]):
     def init_prepare(self, model, *, key):
         prior = model.initial_condition
         return Belief(prior.mean, prior.covariance_matrix, jnp.array(0.0))
@@ -134,7 +138,7 @@ def test_keys_and_nested_plates():
         assert key is not None
         return jax.random.normal(key, (1,))
 
-    class RandomWalk(SplitFilterConfig[jax.Array, Filtered]):
+    class RandomWalk(PredictUpdateFilterConfig[jax.Array, Filtered]):
         def build_filter(
             self, model: dsx.DynamicalModel
         ) -> SplitFilter[jax.Array, Filtered]:
@@ -186,7 +190,7 @@ def test_parallel_custom_cuthbert_filter():
         build_cuthbert_filter,
     )
 
-    class NativeKF(CombineFilterConfig):
+    class NativeKF(PrepareCombineFilterConfig):
         def build_filter(self, model):
             algorithm, _ = build_cuthbert_filter(
                 model, KFConfig(filter_source="cuthbert"), None, want_parallel=True
@@ -215,7 +219,7 @@ def test_plated_custom_particles_recording():
     particles = jnp.array([[-1.0], [1.0]])
     weights = jnp.log(jnp.array([0.25, 0.75]))
 
-    class ParticleConfig(SplitFilterConfig[jax.Array, jax.Array]):
+    class ParticleConfig(PredictUpdateFilterConfig[jax.Array, jax.Array]):
         def build_filter(self, model):
             return SplitFilter(
                 lambda x, *, key: particles,
@@ -250,7 +254,7 @@ def test_plated_custom_particles_recording():
 
 
 def test_missing_steps_reported_at_build_time():
-    class NoUpdate(SplitFilterConfig):
+    class NoUpdate(PredictUpdateFilterConfig):
         def initialize(self, model, inputs, *, key):
             return inputs.y
 

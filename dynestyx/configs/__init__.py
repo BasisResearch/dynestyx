@@ -13,7 +13,6 @@ from dynestyx.configs.discretizer import (
     ODEFlowConfig,
 )
 from dynestyx.configs.filters import (
-    CombineFilterConfig,
     ContinuousTimeDPFConfig,
     ContinuousTimeEKFConfig,
     ContinuousTimeEnKFConfig,
@@ -27,7 +26,8 @@ from dynestyx.configs.filters import (
     KFConfig,
     PFConfig,
     PFResamplingConfig,
-    SplitFilterConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
     UKFConfig,
 )
 from dynestyx.configs.mcmc import (
@@ -73,7 +73,7 @@ def __dir__() -> list[str]:
 __all__ = [
     "AdaptiveMetropolisConfig",
     "AdaptiveMWGConfig",
-    "CombineFilterConfig",
+    "PrepareCombineFilterConfig",
     "ContinuousTimeDPFConfig",
     "ContinuousTimeEKFConfig",
     "ContinuousTimeEKFSmootherConfig",
@@ -109,7 +109,7 @@ __all__ = [
     "SDESimulatorConfig",
     "SGLDConfig",
     "SimulatorConfig",
-    "SplitFilterConfig",
+    "PredictUpdateFilterConfig",
     "UKFConfig",
     "UKFSmootherConfig",
 ]

@@ -10,7 +10,10 @@ from cuthbert.utils import dummy_leading_element
 from jaxtyping import Array, PRNGKeyArray, Real, Shaped
 from numpyro.distributions import Distribution
 
-from dynestyx.configs.filters import CombineFilterConfig, SplitFilterConfig
+from dynestyx.configs.filters import (
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
+)
 from dynestyx.inference.filter_types import CombinedSteps, SplitSteps
 from dynestyx.inference.filter_types import FilterInputs as FilterInputs
 from dynestyx.inference.filter_types import FilterOutputs as FilterOutputs
@@ -196,7 +199,7 @@ def run_split_steps[P, S, O](
 
 def compute_custom_filter(
     dynamics: DynamicalModel,
-    config: SplitFilterConfig | CombineFilterConfig,
+    config: PredictUpdateFilterConfig | PrepareCombineFilterConfig,
     times: Real[Array, " time"],
     values: Shaped[Array, "time observation_dim"],
     ctrl_times: Real[Array, " control_time"] | None,
@@ -214,7 +217,7 @@ def compute_custom_filter(
             output = output._replace(predicted_observations=None)
         return output
 
-    if isinstance(config, SplitFilterConfig):
+    if isinstance(config, PredictUpdateFilterConfig):
         return run_filter_steps(
             config.build_filter(dynamics),
             inputs,

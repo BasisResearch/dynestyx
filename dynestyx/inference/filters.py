@@ -15,7 +15,6 @@ from jaxtyping import Array, Bool, PRNGKeyArray, Real
 
 from dynestyx.configs.filters import (
     BaseFilterConfig,
-    CombineFilterConfig,
     ConstructCholInnovationCovariance,
     ContinuousTimeConfigs,
     ContinuousTimeDPFConfig,
@@ -35,7 +34,8 @@ from dynestyx.configs.filters import (
     ModifyPredictedObservationCovariance,
     PFConfig,
     PFResamplingConfig,
-    SplitFilterConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
     TaperCovarianceFn,
     UKFConfig,
 )
@@ -370,7 +370,7 @@ class Filter(BaseLogFactorAdder):
             if ctrl_values is not None:
                 ctrl_values = _ensure_trailing_event_axis(ctrl_values)
 
-        if isinstance(config, (SplitFilterConfig, CombineFilterConfig)):
+        if isinstance(config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)):
             outputs = compute_custom_filter(
                 dynamics, config, obs_times, obs_values, ctrl_times, ctrl_values, key
             )
@@ -482,7 +482,7 @@ class Filter(BaseLogFactorAdder):
                     cast(HMMConfig, config),
                 )
             elif _is_batched and not isinstance(
-                config, (SplitFilterConfig, CombineFilterConfig)
+                config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)
             ):
                 # TODO: support per-field recording for batched (plate) states
                 register_likelihood_sites(
@@ -543,7 +543,7 @@ class Filter(BaseLogFactorAdder):
         # Determine the compute function (dispatch before vmap).
         output_kind: str
         uses_preprocessed_obs = False
-        if isinstance(config, (SplitFilterConfig, CombineFilterConfig)):
+        if isinstance(config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)):
             output_kind = "custom"
 
             def _compute_output(dyn, ot, ov, ovf, om, ct, cv, k):

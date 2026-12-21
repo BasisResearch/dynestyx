@@ -41,9 +41,11 @@ The marginal likelihood always contributes to inference. To also return it as a 
 
 ## Custom filters
 
-Subclass `dsx.configs.SplitFilterConfig[Prior, Filtered]` for a predict/update algorithm or `dsx.configs.CombineFilterConfig[Prepared, Filtered]` for a Cuthbert-style algorithm. Pass an instance to `dsx.Filter`. Declare settings on your subclass with `@dataclass(frozen=True, kw_only=True)`. The default `build_filter(model)` binds the methods below to the current `DynamicalModel`, including inferred parameters. You can override the builder to precompute model-specific quantities or return an existing split or Cuthbert filter directly, then implement the corresponding gather method.
+Pass an instance of your custom filter config to `dsx.Filter`. Declare settings on your subclass with `@dataclass(frozen=True, kw_only=True)`. The default `build_filter(model)` binds the methods below to the current `DynamicalModel`, including inferred parameters. You can override the builder to precompute model-specific quantities or return an existing split or Cuthbert filter directly, then implement the corresponding gather method.
 
-### Split filters
+### Predict and update
+
+Subclass `dsx.configs.PredictUpdateFilterConfig[Prior, Filtered]` to implement prediction and update separately.
 
 Write $q_k^-(x)$ for the predictive belief about $x_k$ before observing $y_k$, and $q_k(x)$ for the filtered belief after observing it. Each callback works with your chosen representation of these beliefs, such as a Gaussian mean and covariance or a set of weighted particles. `Prior` is the type returned by `initialize` and `predict`. `Filtered` is the type returned by `update`. The corresponding gather callback has signature `(Prior, Filtered) -> FilterOutputs`.
 
@@ -51,9 +53,9 @@ Write $q_k^-(x)$ for the predictive belief about $x_k$ before observing $y_k$, a
 2. `predict(self, model, filtered, inputs, *, key)` propagates the previous filtered belief through the model transition. For $k>1$, return a representation or approximation of $q_k^-(x)=\int p(x_k=x\mid x_{k-1}=z,u_{k-1})\,q_{k-1}(z)\,dz$. The interval endpoints are `inputs.time_prev` and `inputs.time`, and its control is `inputs.u_prev`.
 3. `update(self, model, prior, inputs, *, key)` conditions the predictive belief on `inputs.y`. With observation likelihood $g_k(x)=p(y_k\mid x_k=x,u_k)$, the predictive probability or density of the observation is $Z_k=\int g_k(x)\,q_k^-(x)\,dx$. Return a filtered state representing $q_k(x)=g_k(x)\,q_k^-(x)/Z_k$ and carry forward the cumulative log likelihood $\ell_k=\ell_{k-1}+\log Z_k$. Approximate filters use their own approximations to these integrals.
 
-### Combined filters
+### Prepare and combine
 
-A combined filter implements `init_prepare(self, model, *, key)`, `filter_prepare(self, model, inputs, *, key)`, and `filter_combine(self, model, previous, prepared)`. Initialization returns a state $s_0$ encoding the initial prior and $\ell_0=0$. At observation $k$, preparation builds an element $e_k$ using only the current step inputs and its key. For example, $e_k$ can hold the observation and the parameters needed to evaluate the transition and observation likelihood. The combine operation computes $s_k=s_{k-1}\otimes e_k$, which must encode the filtered belief $q_k$ and cumulative log likelihood $\ell_k$ defined above. Use `inputs.is_first_step` to assimilate $y_1$ directly into the initial prior.
+Subclass `dsx.configs.PrepareCombineFilterConfig[Prepared, Filtered]` to implement a Cuthbert-style filter. Implement `init_prepare(self, model, *, key)`, `filter_prepare(self, model, inputs, *, key)`, and `filter_combine(self, model, previous, prepared)`. Initialization returns a state $s_0$ encoding the initial prior and $\ell_0=0$. At observation $k$, preparation builds an element $e_k$ using only the current step inputs and its key. For example, $e_k$ can hold the observation and the parameters needed to evaluate the transition and observation likelihood. The combine operation computes $s_k=s_{k-1}\otimes e_k$, which must encode the filtered belief $q_k$ and cumulative log likelihood $\ell_k$ defined above. Use `inputs.is_first_step` to assimilate $y_1$ directly into the initial prior.
 
 For parallel filtering, each prepared element must also be a valid operand for combining adjacent observation blocks. Combining a block for $i$ through $j$ with one for $j+1$ through $k$ must summarize the block for $i$ through $k$, with $(a\otimes b)\otimes c=a\otimes(b\otimes c)$. A prefix $s_0\otimes e_1\otimes\cdots\otimes e_k$ then gives the same filtered state regardless of grouping. Declare `associative = True` on the config subclass (or return an associative filter from an overridden builder) and pass `parallel=True` when constructing the config to use this execution mode.
 
