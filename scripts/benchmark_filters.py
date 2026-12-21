@@ -34,7 +34,7 @@ def sequential_runner(method):
         step_inputs,
     )
 
-    class SplitKF(dsx.configs.SplitFilterConfig):
+    class SplitKF(dsx.configs.PredictUpdateFilterConfig):
         def initialize(self, model, inputs, *, key):
             return jnp.zeros(4), jnp.eye(4), jnp.zeros(())
 
@@ -64,7 +64,7 @@ def sequential_runner(method):
 
     split = SplitKF()
 
-    class CombinedKF(dsx.configs.CombineFilterConfig):
+    class CombinedKF(dsx.configs.PrepareCombineFilterConfig):
         def init_prepare(self, model, *, key):
             return split.initialize(model, None, key=key)
 
