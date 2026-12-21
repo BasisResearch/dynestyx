@@ -244,7 +244,7 @@ def filter_history(
     if not custom and config.filter_source == "cd_dynamax" and key is not None:
         key = jax.random.key_data(key)
 
-    def gather(*step):
+    def gather(*step) -> filter_types.FilterOutputs:
         output = config.gather_outputs(*step)
         if not isinstance(output, filter_types.FilterOutputs):
             raise TypeError("gather_outputs must return FilterOutputs.")
