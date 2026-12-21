@@ -15,7 +15,7 @@ from dynestyx.configs.filters import (
     PrepareCombineFilterConfig,
 )
 from dynestyx.inference import filter_types
-from dynestyx.inference.filter_types import CombinedSteps, SplitSteps
+from dynestyx.inference.filter_types import PredictUpdateSteps, PrepareCombineSteps
 from dynestyx.inference.utils.distribution_utils import (
     _gaussian_sequence_to_dists,
     _particle_sequence_to_dists,
@@ -60,7 +60,7 @@ def _prepend[T](first: T, tail: T) -> T:
 
 @overload
 def run_filter_steps[P, S, O](
-    algorithm: SplitSteps[P, S],
+    algorithm: PredictUpdateSteps[P, S],
     inputs: filter_types.FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O],
@@ -72,7 +72,7 @@ def run_filter_steps[P, S, O](
 
 @overload
 def run_filter_steps[E, S, O](
-    algorithm: CombinedSteps[E, S],
+    algorithm: PrepareCombineSteps[E, S],
     inputs: filter_types.FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[S], O],
@@ -83,7 +83,7 @@ def run_filter_steps[E, S, O](
 
 
 def run_filter_steps[P, S, E, O](
-    algorithm: SplitSteps[P, S] | CombinedSteps[E, S],
+    algorithm: PredictUpdateSteps[P, S] | PrepareCombineSteps[E, S],
     inputs: filter_types.FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O] | Callable[[S], O],
@@ -95,9 +95,9 @@ def run_filter_steps[P, S, E, O](
     init_key, scan_key = split_optional_key(key)
     keys = None if scan_key is None else jax.random.split(scan_key, len(inputs.y))
     if hasattr(algorithm, "filter_combine"):
-        fused = cast(CombinedSteps[E, S], algorithm)
+        prepare_combine = cast(PrepareCombineSteps[E, S], algorithm)
         project = cast(Callable[[S], O], gather)
-        initial = fused.init_prepare(key=init_key)
+        initial = prepare_combine.init_prepare(key=init_key)
         if (
             isinstance(algorithm, CuthbertFilter)
             and hasattr(initial, "_replace")
@@ -110,11 +110,11 @@ def run_filter_steps[P, S, E, O](
             if not getattr(algorithm, "associative", False):
                 raise ValueError("Parallel filtering requires an associative combine.")
             prepared = jax.vmap(
-                lambda x, k: fused.filter_prepare(x, key=k),
+                lambda x, k: prepare_combine.filter_prepare(x, key=k),
                 in_axes=(0, None if keys is None else 0),
             )(inputs, keys)
             prefixes = jax.lax.associative_scan(
-                jax.vmap(fused.filter_combine), _prepend(initial, prepared)
+                jax.vmap(prepare_combine.filter_combine), _prepend(initial, prepared)
             )
             if not include_initial:
                 prefixes = jax.tree.map(lambda xs: xs[1:], prefixes)
@@ -124,7 +124,9 @@ def run_filter_steps[P, S, E, O](
             state: S, args: tuple[filter_types.FilterInputs, PRNGKeyArray | None]
         ) -> tuple[S, O]:
             x, k = args
-            updated = fused.filter_combine(state, fused.filter_prepare(x, key=k))
+            updated = prepare_combine.filter_combine(
+                state, prepare_combine.filter_prepare(x, key=k)
+            )
             return updated, project(updated)
 
         _, history = jax.lax.scan(combine, initial, (inputs, keys))
@@ -136,21 +138,26 @@ def run_filter_steps[P, S, E, O](
         callable(getattr(algorithm, name, None))
         for name in ("initialize", "predict", "update")
     ):
-        raise TypeError("Expected a split filter or a prepare/combine filter.")
-    split = cast(SplitSteps[P, S], algorithm)
-    project_split = cast(Callable[[P, S], O], gather)
+        raise TypeError("Expected a predict/update filter or a prepare/combine filter.")
+    predict_update = cast(PredictUpdateSteps[P, S], algorithm)
+    project_predict_update = cast(Callable[[P, S], O], gather)
     if keys is None:
         predict_keys = update_keys = None
     else:
         pairs = jax.vmap(lambda k: jax.random.split(k, 2))(keys)
         predict_keys, update_keys = pairs[:, 0], pairs[:, 1]
-    return run_split_steps(
-        split, inputs, project_split, init_key, predict_keys, update_keys
+    return run_predict_update_steps(
+        predict_update,
+        inputs,
+        project_predict_update,
+        init_key,
+        predict_keys,
+        update_keys,
     )
 
 
-def run_split_steps[P, S, O](
-    algorithm: SplitSteps[P, S],
+def run_predict_update_steps[P, S, O](
+    algorithm: PredictUpdateSteps[P, S],
     inputs: filter_types.FilterInputs,
     gather: Callable[[P, S], O],
     init_key: PRNGKeyArray | None,

@@ -39,7 +39,7 @@ class Update[Prior, State](Protocol):
     ) -> State: ...
 
 
-class SplitFilter[Prior, State](NamedTuple):
+class PredictUpdateFilter[Prior, State](NamedTuple):
     """initialize and predict return a prior; update returns the filtered state."""
 
     initialize: Initialize[Prior]
@@ -48,8 +48,8 @@ class SplitFilter[Prior, State](NamedTuple):
 
 
 @runtime_checkable
-class SplitSteps[Prior, State](Protocol):
-    """Structural contract for SplitFilter and algorithms with matching methods."""
+class PredictUpdateSteps[Prior, State](Protocol):
+    """Structural contract for PredictUpdateFilter and algorithms with matching methods."""
 
     def initialize(
         self, inputs: FilterInputs, /, *, key: PRNGKeyArray | None
@@ -63,7 +63,7 @@ class SplitSteps[Prior, State](Protocol):
 
 
 @runtime_checkable
-class CombinedSteps[Prepared, State](Protocol):
+class PrepareCombineSteps[Prepared, State](Protocol):
     """Sequential preparation may return a different pytree from the filtered state."""
 
     def init_prepare(self, *, key: PRNGKeyArray | None) -> State: ...

@@ -15,11 +15,11 @@ from cuthbertlib.types import ScalarArrayLike
 from jaxtyping import Array, ArrayLike, PRNGKeyArray
 
 from dynestyx.inference.filter_types import (
-    CombinedSteps,
     FilterInputs,
     FilterOutputs,
-    SplitFilter,
-    SplitSteps,
+    PredictUpdateFilter,
+    PredictUpdateSteps,
+    PrepareCombineSteps,
 )
 from dynestyx.models import DynamicalModel
 from dynestyx.utils.validation import _validate_nonnegative_float
@@ -371,11 +371,13 @@ class PredictUpdateFilterConfig[Prior, Filtered](_CustomFilterConfig):
         """Condition the prior on the current observation."""
         raise NotImplementedError
 
-    def build_filter(self, model: DynamicalModel) -> SplitSteps[Prior, Filtered]:
+    def build_filter(
+        self, model: DynamicalModel
+    ) -> PredictUpdateSteps[Prior, Filtered]:
         _require_steps(
             self, PredictUpdateFilterConfig, ("initialize", "predict", "update")
         )
-        return SplitFilter(
+        return PredictUpdateFilter(
             partial(self.initialize, model),
             partial(self.predict, model),
             partial(self.update, model),
@@ -422,7 +424,9 @@ class PrepareCombineFilterConfig[Prepared, Filtered](_CustomFilterConfig):
         """Combine the previous state and the prepared observation."""
         raise NotImplementedError
 
-    def build_filter(self, model: DynamicalModel) -> CombinedSteps[Prepared, Filtered]:
+    def build_filter(
+        self, model: DynamicalModel
+    ) -> PrepareCombineSteps[Prepared, Filtered]:
         _require_steps(
             self,
             PrepareCombineFilterConfig,
