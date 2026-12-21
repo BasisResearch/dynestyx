@@ -25,6 +25,7 @@ from dynestyx.inference.utils.distribution_utils import (
     _particle_sequence_to_dists,
 )
 from dynestyx.models import DynamicalModel
+from dynestyx.utils.random import split_optional_key
 
 
 def step_inputs(
@@ -53,13 +54,6 @@ def step_inputs(
         jnp.concatenate((times[:1], times[:-1])),
         jnp.arange(length) == 0,
     )
-
-
-def _split(key: PRNGKeyArray | None) -> tuple[PRNGKeyArray | None, PRNGKeyArray | None]:
-    if key is None:
-        return None, None
-    left, right = jax.random.split(key)
-    return left, right
 
 
 def _prepend[T](first: T, tail: T) -> T:
@@ -102,7 +96,7 @@ def run_filter_steps[P, S, E, O](
     include_initial: bool = False,
 ) -> O:
     """Collect projections in a sequential scan or from associative prefix states."""
-    init_key, scan_key = _split(key)
+    init_key, scan_key = split_optional_key(key)
     keys = None if scan_key is None else jax.random.split(scan_key, len(inputs.y))
     if hasattr(algorithm, "filter_combine"):
         fused = cast(CombinedSteps[E, S], algorithm)
