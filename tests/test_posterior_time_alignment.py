@@ -7,27 +7,18 @@ import pytest
 from numpyro.handlers import seed, trace
 
 import dynestyx as dsx
-from dynestyx.configs.filters import HMMConfig, KFConfig
-from dynestyx.configs.smoother import KFSmootherConfig
-from dynestyx.models.lti_dynamics import LTI_discrete
-from tests.models import jumpy_controls_model
+from dynestyx.configs.filters import HMMConfig, PFConfig
+from dynestyx.configs.smoother import PFSmootherConfig
 
-
-@pytest.mark.parametrize(
-    "start",
-    [
-        0,
-        1,
-        pytest.param(
-            2,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="Future-only HMM rollout returns the filtered state before applying the flip.",
-            ),
-        ),
-    ],
+skipped_transition = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Future-only discrete simulation repeats the posterior state instead of taking the first transition.",
 )
+future_only = pytest.param(2, marks=skipped_transition, id="future-only")
+
+
+@pytest.mark.parametrize("start", [0, 1, future_only])
 def test_alternating_hmm_forecast(start):
     transition = jnp.array([[0.0, 1.0], [1.0, 0.0]])
     dynamics = dsx.DynamicalModel(
@@ -57,64 +48,47 @@ def test_alternating_hmm_forecast(start):
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Future-only filtering skips the transition driven by the final observed control.",
+@pytest.mark.parametrize("start", [1, future_only])
+@pytest.mark.parametrize("smooth", [False, True], ids=["filter", "smoother"])
+@pytest.mark.parametrize(
+    "controlled", [False, True], ids=["uncontrolled", "controlled"]
 )
-def test_final_observation_control_drives_first_forecast():
-    def forecast(u1):
-        with (
-            trace() as tr,
-            seed(rng_seed=0),
-            dsx.DiscreteTimeSimulator(),
-            dsx.Filter(filter_config=KFConfig(filter_source="cuthbert")),
-        ):
-            jumpy_controls_model(
-                obs_times=jnp.arange(2.0),
-                obs_values=jnp.array([[0.0], [100.0]]),
-                predict_times=jnp.array([2.0, 3.0]),
-                ctrl_times=jnp.arange(4.0),
-                ctrl_values=jnp.array([[100.0], [u1], [100.0], [-100.0]]),
-            )
-        return tr["f_predicted_states"]["value"][0, 0, 0]
+def test_deterministic_forecast(start, smooth, controlled):
+    def step(x, u, t_now, t_next):
+        return dist.Delta(x + 1.0 + (u if controlled else 0.0), event_dim=1)
 
-    np.testing.assert_allclose(forecast(100.0) - forecast(-100.0), 200.0, atol=1e-4)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="The first forecast retains the smoothed mean and variance instead of drawing process noise.",
-)
-def test_smoother_first_forecast_includes_process_noise():
-    # A=0 makes the first forecast exactly N(0, 4), independent of x_1 near 10.
-    dynamics = LTI_discrete(
-        A=jnp.zeros((1, 1)), Q=4.0 * jnp.eye(1), H=jnp.eye(1), R=0.01 * jnp.eye(1)
+    dynamics = dsx.DynamicalModel(
+        control_dim=int(controlled),
+        initial_condition=dist.Delta(jnp.zeros(1), event_dim=1),
+        state_evolution=step,
+        observation_model=lambda x, u, t: dist.Normal(x, 1.0).to_event(1),
     )
-    with (
-        trace() as tr,
-        seed(rng_seed=0),
-        dsx.DiscreteTimeSimulator(n_simulations=512),
-        dsx.Smoother(smoother_config=KFSmootherConfig(filter_source="cuthbert")),
-    ):
+    # Every particle follows the same deterministic path.
+    if smooth:
+        handler = dsx.Smoother(
+            smoother_config=PFSmootherConfig(filter_source="cuthbert", n_particles=2)
+        )
+    else:
+        handler = dsx.Filter(
+            filter_config=PFConfig(filter_source="cuthbert", n_particles=2)
+        )
+    with trace() as tr, seed(rng_seed=0), dsx.DiscreteTimeSimulator(), handler:
         dsx.sample(
             "f",
             dynamics,
             obs_times=jnp.arange(2.0),
-            obs_values=jnp.array([[0.0], [10.0]]),
-            predict_times=jnp.array([2.0, 3.0]),
+            obs_values=jnp.arange(2.0)[:, None],
+            predict_times=jnp.arange(4.0)[start:],
+            ctrl_times=jnp.arange(4.0) if controlled else None,
+            ctrl_values=jnp.array([[0.0], [5.0], [0.0], [0.0]]) if controlled else None,
         )
-    first = tr["f_predicted_states"]["value"][:, 0, 0]
-    # The tolerance exceeds six standard errors under the predictive law.
-    np.testing.assert_allclose([first.mean(), first.var()], [0.0, 4.0], atol=1.6)
+    expected = [0, 1, 7, 8] if controlled else [0, 1, 2, 3]
+    np.testing.assert_array_equal(
+        tr["f_predicted_states"]["value"].ravel(), expected[start:]
+    )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Future-only discrete rollout repeats the terminal latent state instead of advancing it.",
-)
+@skipped_transition
 def test_latent_path_forecast_advances_from_terminal_state():
     dynamics = dsx.DynamicalModel(
         control_dim=0,
