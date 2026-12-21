@@ -16,9 +16,12 @@ from dynestyx.configs import (
     PredictUpdateFilterConfig,
     PrepareCombineFilterConfig,
 )
-from dynestyx.inference.filter_interface import SplitFilter
-from dynestyx.inference.filter_types import FilterInputs, FilterOutputs
-from dynestyx.inference.observation_predictions import PredictedObservationOutputs
+from dynestyx.inference.filter_types import (
+    FilterInputs,
+    FilterOutputs,
+    PredictedObservationOutputs,
+    SplitFilter,
+)
 
 
 class Belief(NamedTuple):
