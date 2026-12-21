@@ -56,7 +56,7 @@ def model():
     )
 
 
-class CustomUKF(configs.SplitFilterConfig):
+class CustomUKF(configs.PredictUpdateFilterConfig):
     def build_filter(self, model):
         return configs.UKFConfig().build_filter(model)
 

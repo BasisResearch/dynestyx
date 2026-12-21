@@ -12,8 +12,8 @@ from numpyro.distributions import Distribution
 
 from dynestyx.configs.filters import (
     BaseFilterConfig,
-    CombineFilterConfig,
-    SplitFilterConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
 )
 from dynestyx.inference.filter_types import (
     CDPosterior,
@@ -231,7 +231,7 @@ def filter_history(
         )
     inputs = step_inputs(model, obs_times, obs_values, ctrl_times, ctrl_values)
     algorithm = config.build_filter(model)
-    custom = isinstance(config, (SplitFilterConfig, CombineFilterConfig))
+    custom = isinstance(config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig))
     if not custom and config.filter_source == "cuthbert" and len(inputs.time) > 1:
         # Native Cuthbert states expose this historical value in model_inputs.
         inputs = inputs._replace(

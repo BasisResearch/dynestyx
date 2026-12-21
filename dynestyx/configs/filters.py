@@ -299,7 +299,7 @@ def _require_steps(
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class SplitFilterConfig[Prior, Filtered](BaseFilterConfig):
+class PredictUpdateFilterConfig[Prior, Filtered](BaseFilterConfig):
     """Implement prediction, update, and a projection of each completed step.
 
     The default builder binds the current model once per filter run. Override it
@@ -342,7 +342,9 @@ class SplitFilterConfig[Prior, Filtered](BaseFilterConfig):
         raise NotImplementedError
 
     def build_filter(self, model: DynamicalModel) -> SplitSteps[Prior, Filtered]:
-        _require_steps(self, SplitFilterConfig, ("initialize", "predict", "update"))
+        _require_steps(
+            self, PredictUpdateFilterConfig, ("initialize", "predict", "update")
+        )
         return SplitFilter(
             partial(self.initialize, model),
             partial(self.predict, model),
@@ -356,7 +358,7 @@ class SplitFilterConfig[Prior, Filtered](BaseFilterConfig):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class CombineFilterConfig[Prepared, Filtered](BaseFilterConfig):
+class PrepareCombineFilterConfig[Prepared, Filtered](BaseFilterConfig):
     """Implement Cuthbert-style preparation, combination, and output projection.
 
     Alternatively override build_filter(model) to return a Cuthbert filter.
@@ -393,7 +395,7 @@ class CombineFilterConfig[Prepared, Filtered](BaseFilterConfig):
     def build_filter(self, model: DynamicalModel) -> CombinedSteps[Prepared, Filtered]:
         _require_steps(
             self,
-            CombineFilterConfig,
+            PrepareCombineFilterConfig,
             ("init_prepare", "filter_prepare", "filter_combine"),
         )
         return CuthbertFilter(

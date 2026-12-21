@@ -10,7 +10,6 @@ from jaxtyping import Array, Bool, Real
 
 from dynestyx.configs.filters import (
     BaseFilterConfig,
-    CombineFilterConfig,
     ConstructCholInnovationCovariance,
     ContinuousTimeConfigs,
     ContinuousTimeDPFConfig,
@@ -29,7 +28,8 @@ from dynestyx.configs.filters import (
     ModifyPredictedObservationCovariance,
     PFConfig,
     PFResamplingConfig,
-    SplitFilterConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
     TaperCovarianceFn,
     UKFConfig,
 )
@@ -260,7 +260,9 @@ class Filter(ObjectInterpretation, HandlesSelf):
                 warnings.simplefilter("ignore")
                 key = numpyro.prng_key()  # returns None outside seed handler
 
-        custom = isinstance(config, (SplitFilterConfig, CombineFilterConfig))
+        custom = isinstance(
+            config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)
+        )
         hmm = isinstance(config, HMMConfigs)
         if (
             dynamics.continuous_time
@@ -383,7 +385,7 @@ class Filter(ObjectInterpretation, HandlesSelf):
                     cast(HMMConfig, config),
                 )
             elif _is_batched and not isinstance(
-                config, (SplitFilterConfig, CombineFilterConfig)
+                config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)
             ):
                 # TODO: support per-field recording for batched (plate) states
                 register_likelihood_sites(
