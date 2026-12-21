@@ -26,10 +26,7 @@ from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
 )
-from dynestyx.inference.filter_types import FilterOutputs
-from dynestyx.inference.filter_types import (
-    PredictedObservationOutputs as PredictedObservationOutputs,
-)
+from dynestyx.inference.filter_types import FilterOutputs, PredictedObservationOutputs
 from dynestyx.inference.utils.plate_utils import _make_plate_in_axes
 from dynestyx.models import DynamicalModel
 from dynestyx.models.covariances import covariance_matrix

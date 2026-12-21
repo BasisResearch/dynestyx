@@ -48,8 +48,8 @@ from dynestyx.inference.enkf_localization import (
     resolve_enkf_localization,
 )
 from dynestyx.inference.filter_interface import (
-    filter_distributions,
     filter_history,
+    map_outputs_to_dists,
 )
 from dynestyx.inference.filter_types import FilterOutputs
 from dynestyx.inference.hmm_filters import compute_hmm_filter
@@ -357,7 +357,7 @@ class Filter(ObjectInterpretation, HandlesSelf):
                 states,
                 plate_shapes=plate_shapes,
             )
-        return filter_distributions(
+        return map_outputs_to_dists(
             states, config, plate_shapes, continuous_time=dynamics.continuous_time
         )
 

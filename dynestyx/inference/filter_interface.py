@@ -23,10 +23,6 @@ from dynestyx.inference.filter_types import (
     SplitKeys,
     SplitSteps,
 )
-from dynestyx.inference.filter_types import (
-    PredictedObservationOutputs as PredictedObservationOutputs,
-)
-from dynestyx.inference.filter_types import SplitFilter as SplitFilter
 from dynestyx.inference.utils.distribution_utils import (
     _cholesky_state_sequence_to_dists,
     _gaussian_sequence_to_dists,
@@ -268,7 +264,7 @@ def filter_history(
     return loglik, outputs
 
 
-def filter_distributions(
+def map_outputs_to_dists(
     outputs: filter_types.FilterOutputs | CDPosterior | CuthbertState,
     config: _FilterConfig,
     plate_shapes: tuple[int, ...] = (),
@@ -350,7 +346,7 @@ def _legacy_filter_result(
     return (
         ll,
         states,
-        filter_distributions(
+        map_outputs_to_dists(
             states, filter_config, continuous_time=dynamics.continuous_time
         ),
     )
