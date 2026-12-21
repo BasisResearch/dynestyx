@@ -41,11 +41,11 @@ The marginal likelihood always contributes to inference. To also return it as a 
 
 ## Custom filters
 
-Pass an instance of your custom filter config to `dsx.Filter`. The default `build_filter(model)` binds the methods below to the current `DynamicalModel`, including inferred parameters. You can override the builder to precompute model-specific quantities or return an existing split or Cuthbert filter directly, then implement the corresponding gather method.
+Custom filter configs are Equinox modules. Declare trainable parameters as annotated array fields and use `equinox.field(static=True)` for fixed settings such as an ensemble size. Pass an instance of your config to `dsx.Filter`. The default `build_filter(model)` binds the methods below to the current `DynamicalModel`, including inferred parameters. You can override the builder to precompute model-specific quantities or return an existing split or Cuthbert filter directly, then implement the corresponding gather method.
 
 ### Predict and update
 
-Subclass `dsx.configs.PredictUpdateFilterConfig[Prior, Filtered]` to implement prediction and update separately. The subclass is an Equinox module. Declare trainable parameters as annotated array fields and use `equinox.field(static=True)` for fixed settings such as an ensemble size.
+Subclass `dsx.configs.PredictUpdateFilterConfig[Prior, Filtered]` to implement prediction and update separately.
 
 Write $q_k^-(x)$ for the predictive belief about $x_k$ before observing $y_k$, and $q_k(x)$ for the filtered belief after observing it. Each callback works with your chosen representation of these beliefs, such as a Gaussian mean and covariance or a set of weighted particles. `Prior` is the type returned by `initialize` and `predict`. `Filtered` is the type returned by `update`. The corresponding gather callback has signature `(Prior, Filtered) -> FilterOutputs`.
 
@@ -55,7 +55,7 @@ Write $q_k^-(x)$ for the predictive belief about $x_k$ before observing $y_k$, a
 
 ### Prepare and combine
 
-Subclass `dsx.configs.PrepareCombineFilterConfig[Prepared, Filtered]` to implement a Cuthbert-style filter. Use `@dataclass(frozen=True, kw_only=True)` when adding fields to the subclass. Implement `init_prepare(self, model, *, key)`, `filter_prepare(self, model, inputs, *, key)`, and `filter_combine(self, model, previous, prepared)`. Initialization returns a state $s_0$ encoding the initial prior and $\ell_0=0$. At observation $k$, preparation builds an element $e_k$ using only the current step inputs and its key. For example, $e_k$ can hold the observation and the parameters needed to evaluate the transition and observation likelihood. The combine operation computes $s_k=s_{k-1}\otimes e_k$, which must encode the filtered belief $q_k$ and cumulative log likelihood $\ell_k$ defined above. Use `inputs.is_first_step` to assimilate $y_1$ directly into the initial prior.
+Subclass `dsx.configs.PrepareCombineFilterConfig[Prepared, Filtered]` to implement a Cuthbert-style filter. Implement `init_prepare(self, model, *, key)`, `filter_prepare(self, model, inputs, *, key)`, and `filter_combine(self, model, previous, prepared)`. Initialization returns a state $s_0$ encoding the initial prior and $\ell_0=0$. At observation $k$, preparation builds an element $e_k$ using only the current step inputs and its key. For example, $e_k$ can hold the observation and the parameters needed to evaluate the transition and observation likelihood. The combine operation computes $s_k=s_{k-1}\otimes e_k$, which must encode the filtered belief $q_k$ and cumulative log likelihood $\ell_k$ defined above. Use `inputs.is_first_step` to assimilate $y_1$ directly into the initial prior.
 
 For parallel filtering, each prepared element must also be a valid operand for combining adjacent observation blocks. Combining a block for $i$ through $j$ with one for $j+1$ through $k$ must summarize the block for $i$ through $k$, with $(a\otimes b)\otimes c=a\otimes(b\otimes c)$. A prefix $s_0\otimes e_1\otimes\cdots\otimes e_k$ then gives the same filtered state regardless of grouping. Declare `associative = True` on the config subclass (or return an associative filter from an overridden builder) and pass `parallel=True` when constructing the config to use this execution mode.
 
