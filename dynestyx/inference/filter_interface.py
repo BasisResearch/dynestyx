@@ -16,10 +16,6 @@ from dynestyx.configs.filters import (
 )
 from dynestyx.inference import filter_types
 from dynestyx.inference.filter_types import CombinedSteps, SplitSteps
-from dynestyx.inference.filter_types import (
-    PredictedObservationOutputs as PredictedObservationOutputs,
-)
-from dynestyx.inference.filter_types import SplitFilter as SplitFilter
 from dynestyx.inference.utils.distribution_utils import (
     _gaussian_sequence_to_dists,
     _particle_sequence_to_dists,
@@ -223,7 +219,7 @@ def compute_custom_filter(
     )
 
 
-def custom_distributions(
+def map_outputs_to_dists(
     outputs: filter_types.FilterOutputs, plate_shapes: tuple[int, ...]
 ) -> list[Distribution]:
     gaussian = (

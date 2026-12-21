@@ -57,7 +57,7 @@ from dynestyx.inference.enkf_localization import (
 )
 from dynestyx.inference.filter_interface import (
     compute_custom_filter,
-    custom_distributions,
+    map_outputs_to_dists,
 )
 from dynestyx.inference.filter_types import FilterOutputs
 from dynestyx.inference.hmm_filters import _filter_hmm, compute_hmm_filter
@@ -456,7 +456,7 @@ class Filter(BaseLogFactorAdder):
         self.filtered_states = outputs
         self.predicted_observations = outputs.predicted_observations
         self._filter_config_used = config
-        return custom_distributions(outputs, plate_shapes)
+        return map_outputs_to_dists(outputs, plate_shapes)
 
     def _build_infer_result(
         self,
