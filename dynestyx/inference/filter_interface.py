@@ -210,7 +210,8 @@ def compute_custom_filter(
 ) -> filter_types.FilterOutputs:
     inputs = step_inputs(dynamics, times, values, ctrl_times, controls)
 
-    def checked(output: filter_types.FilterOutputs) -> filter_types.FilterOutputs:
+    def gather(*step) -> filter_types.FilterOutputs:
+        output = config.gather_outputs(*step)
         if not isinstance(output, filter_types.FilterOutputs):
             raise TypeError("gather_outputs must return FilterOutputs.")
         if jnp.ndim(output.log_normalizing_constant) != 0:
@@ -219,19 +220,12 @@ def compute_custom_filter(
             output = output._replace(predicted_observations=None)
         return output
 
-    if isinstance(config, PredictUpdateFilterConfig):
-        return run_filter_steps(
-            config.build_filter(dynamics),
-            inputs,
-            key,
-            lambda prior, filtered: checked(config.gather_outputs(prior, filtered)),
-        )
     return run_filter_steps(
         config.build_filter(dynamics),
         inputs,
         key,
-        lambda filtered: checked(config.gather_outputs(filtered)),
-        parallel=config.parallel,
+        gather,
+        parallel=isinstance(config, PrepareCombineFilterConfig) and config.parallel,
     )
 
 
