@@ -19,6 +19,11 @@ import numpy as np
 from cuthbert import filter as native_filter
 
 import dynestyx as dsx
+from dynestyx.inference.filter_interface import run_filter_steps, step_inputs
+from dynestyx.inference.filter_types import FilterOutputs
+from dynestyx.inference.integrations.cuthbert.discrete_filter import (
+    build_cuthbert_filter,
+)
 
 
 def model(a):
@@ -28,12 +33,6 @@ def model(a):
 
 
 def sequential_runner(method):
-    from dynestyx.inference.filter_interface import (
-        run_filter_steps,
-        step_inputs,
-    )
-    from dynestyx.inference.filter_types import FilterOutputs
-
     class PredictUpdateKF(dsx.configs.PredictUpdateFilterConfig):
         def initialize(self, model, inputs, *, key):
             return jnp.zeros(4), jnp.eye(4), jnp.zeros(())
@@ -107,11 +106,6 @@ def sequential_runner(method):
 
 
 def associative_runner(native):
-    from dynestyx.inference.filter_interface import run_filter_steps, step_inputs
-    from dynestyx.inference.integrations.cuthbert.discrete_filter import (
-        build_cuthbert_filter,
-    )
-
     def run(a, ys):
         dynamics = model(a)
         config = dsx.configs.KFConfig(filter_source="cuthbert", associative=True)

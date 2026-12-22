@@ -22,10 +22,12 @@ from dynestyx.configs.filters import (
     EnKFConfig,
     _FilterConfig,
 )
-from dynestyx.inference import filter_types
 from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
+)
+from dynestyx.inference.filter_types import (
+    PredictedObservationOutputs as _PredictedObservationOutputs,
 )
 from dynestyx.inference.utils.plate_utils import _make_plate_in_axes
 from dynestyx.models import DynamicalModel
@@ -189,7 +191,7 @@ def _build_prediction_outputs(
     | Real[Array, "... control_time"]
     | None,
     plate_shapes: tuple[int, ...] = (),
-) -> filter_types.PredictedObservationOutputs:
+) -> _PredictedObservationOutputs:
     if isinstance(
         filter_config,
         (ContinuousTimeKFConfig, ContinuousTimeEKFConfig, ContinuousTimeUKFConfig),
@@ -223,7 +225,7 @@ def _build_prediction_outputs(
             if obs_cov_raw is not None
             else pred_cov + noise_cov
         )
-        return filter_types.PredictedObservationOutputs(
+        return _PredictedObservationOutputs(
             mean=pred_mean,
             cov=pred_cov,
             obs_cov=obs_cov,
@@ -276,7 +278,7 @@ def _build_prediction_outputs(
             if obs_cov_raw is not None
             else pred_cov + noise_cov
         )
-        return filter_types.PredictedObservationOutputs(
+        return _PredictedObservationOutputs(
             mean=pred_mean,
             cov=pred_cov,
             obs_cov=obs_cov,
@@ -371,7 +373,7 @@ def _extract_cuthbert_enkf_predictions(
     filter_config: EnKFConfig,
     plate_shapes: tuple[int, ...],
     resolved_localization: ResolvedEnKFLocalization | None = None,
-) -> filter_types.PredictedObservationOutputs:
+) -> _PredictedObservationOutputs:
     """Extract Cuthbert EnKF forecasts, preserving any leading plate axes."""
     state_ensemble_raw = getattr(posterior, "predicted_ensemble", None)
     model_inputs = getattr(posterior, "model_inputs", None)
@@ -419,7 +421,7 @@ def _extract_cuthbert_enkf_predictions(
         state_ensemble,
         model_inputs,
     )
-    return filter_types.PredictedObservationOutputs(
+    return _PredictedObservationOutputs(
         mean=pred_mean,
         cov=pred_cov,
         obs_cov=obs_cov,
@@ -440,7 +442,7 @@ def extract_filter_predictions(
     | None,
     plate_shapes: tuple[int, ...] = (),
     resolved_localization: ResolvedEnKFLocalization | None = None,
-) -> filter_types.PredictedObservationOutputs | None:
+) -> _PredictedObservationOutputs | None:
     """Extract canonical predictions from any filter backend that supports them.
 
     Pass the filter's ``resolved_localization`` to reuse its precomputed EnKF
@@ -486,7 +488,7 @@ def add_observation_prediction_sites(
     name: str,
     *,
     filter_config: _FilterConfig,
-    predictions: filter_types.PredictedObservationOutputs | None,
+    predictions: _PredictedObservationOutputs | None,
 ) -> None:
     """Record requested canonical predicted observations to the trace."""
     if predictions is None:
