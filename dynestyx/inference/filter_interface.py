@@ -1,4 +1,10 @@
-"""Filter step contracts and observation-aligned execution."""
+"""Filter interface contains the runners for the predict/update and prepare/combine filters.
+Implementations closely mirror the corresponding CD-Dyanamax or Cuthbert code.
+
+The runner lines up times and controls, calls the filter's step methods, and
+stacks the values returned by `gather_outputs`. The records those callbacks
+receive and return live in `dynestyx.inference.filter_types`.
+"""
 
 from collections.abc import Callable
 from typing import cast, overload
@@ -15,13 +21,14 @@ from dynestyx.configs.filters import (
     PrepareCombineFilterConfig,
     _FilterConfig,
 )
-from dynestyx.inference import filter_types
 from dynestyx.inference.filter_types import (
     CDPosterior,
-    CombinedSteps,
     CuthbertState,
+    FilterInputs,
+    FilterOutputs,
+    PredictUpdateSteps,
+    PrepareCombineSteps,
     SplitKeys,
-    SplitSteps,
 )
 from dynestyx.inference.utils.distribution_utils import (
     _cholesky_state_sequence_to_dists,
@@ -39,7 +46,18 @@ def step_inputs(
     ys: Shaped[Array, "time observation_dim"],
     ctrl_times: Real[Array, " control_time"] | None,
     controls: Real[Array, "control_time control_dim"] | None,
-) -> filter_types.FilterInputs:
+) -> FilterInputs:
+    """Line up the inputs a filter needs at each observation.
+
+    Controls with one row per observation are treated as aligned. For a separate
+    control grid, look up each observation time in `ctrl_times` using
+    `searchsorted`. When there are no controls, use zeros.
+
+    At step `k`, `u` is the control for the observation and `u_prev` is the
+    control for the transition from `time_prev` to `time`. The first row repeats
+    its own time and control in the previous-step fields and sets
+    `is_first_step`.
+    """
     length = len(times)
     if not length:
         raise ValueError("Filtering requires at least one observation.")
@@ -51,7 +69,7 @@ def step_inputs(
                 "ctrl_times is required to align controls to observations."
             )
         controls = controls[jnp.searchsorted(ctrl_times, times)]
-    return filter_types.FilterInputs(
+    return FilterInputs(
         ys,
         controls,
         jnp.concatenate((controls[:1], controls[:-1])),
@@ -62,6 +80,7 @@ def step_inputs(
 
 
 def _prepend[T](first: T, tail: T) -> T:
+    """Add one unstacked step before a time-indexed pytree."""
     return jax.tree.map(
         lambda x, xs: jnp.concatenate((jnp.asarray(x)[None], xs)), first, tail
     )
@@ -69,8 +88,8 @@ def _prepend[T](first: T, tail: T) -> T:
 
 @overload
 def run_filter_steps[P, S, O](
-    algorithm: SplitSteps[P, S],
-    inputs: filter_types.FilterInputs,
+    algorithm: PredictUpdateSteps[P, S],
+    inputs: FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O],
     *,
@@ -82,8 +101,8 @@ def run_filter_steps[P, S, O](
 
 @overload
 def run_filter_steps[E, S, O](
-    algorithm: CombinedSteps[E, S],
-    inputs: filter_types.FilterInputs,
+    algorithm: PrepareCombineSteps[E, S],
+    inputs: FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[S], O],
     *,
@@ -94,8 +113,8 @@ def run_filter_steps[E, S, O](
 
 
 def run_filter_steps[P, S, E, O](
-    algorithm: SplitSteps[P, S] | CombinedSteps[E, S],
-    inputs: filter_types.FilterInputs,
+    algorithm: PredictUpdateSteps[P, S] | PrepareCombineSteps[E, S],
+    inputs: FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O] | Callable[[S], O],
     *,
@@ -103,13 +122,29 @@ def run_filter_steps[P, S, E, O](
     include_initial: bool = False,
     split_keys: SplitKeys | None = None,
 ) -> O:
-    """Collect projections in a sequential scan or from associative prefix states."""
+    """Run a filter that has already been bound to a model.
+
+    A predict/update filter passes both the prior and filtered state to
+    `gather`. A prepare/combine filter passes only the filtered state.
+    Sequential execution carries the previous state from one observation to
+    the next. With `parallel=True`, the runner prepares all observations
+    independently and uses an associative combine to find the state at each
+    prefix of the sequence.
+
+    A key supplies randomness for initialization and each step. Predict/update
+    steps receive separate prediction and update keys. With `key=None`, the
+    callbacks receive `None` for their keys.
+
+    Each leaf returned by `gather` gets a leading time axis.
+    For prepare/combine filters, `include_initial=True` also gathers the
+    initial state and places it before the first observation.
+    """
     init_key, scan_key = split_optional_key(key)
     keys = None if scan_key is None else jax.random.split(scan_key, len(inputs.y))
     if hasattr(algorithm, "filter_combine"):
-        fused = cast(CombinedSteps[E, S], algorithm)
+        prepare_combine = cast(PrepareCombineSteps[E, S], algorithm)
         project = cast(Callable[[S], O], gather)
-        initial = fused.init_prepare(key=init_key)
+        initial = prepare_combine.init_prepare(key=init_key)
         if (
             isinstance(algorithm, CuthbertFilter)
             and hasattr(initial, "_replace")
@@ -122,21 +157,23 @@ def run_filter_steps[P, S, E, O](
             if not getattr(algorithm, "associative", False):
                 raise ValueError("Parallel filtering requires an associative combine.")
             prepared = jax.vmap(
-                lambda x, k: fused.filter_prepare(x, key=k),
+                lambda x, k: prepare_combine.filter_prepare(x, key=k),
                 in_axes=(0, None if keys is None else 0),
             )(inputs, keys)
             prefixes = jax.lax.associative_scan(
-                jax.vmap(fused.filter_combine), _prepend(initial, prepared)
+                jax.vmap(prepare_combine.filter_combine), _prepend(initial, prepared)
             )
             if not include_initial:
                 prefixes = jax.tree.map(lambda xs: xs[1:], prefixes)
             return jax.vmap(project)(prefixes)
 
         def combine(
-            state: S, args: tuple[filter_types.FilterInputs, PRNGKeyArray | None]
+            state: S, args: tuple[FilterInputs, PRNGKeyArray | None]
         ) -> tuple[S, O]:
             x, k = args
-            updated = fused.filter_combine(state, fused.filter_prepare(x, key=k))
+            updated = prepare_combine.filter_combine(
+                state, prepare_combine.filter_prepare(x, key=k)
+            )
             return updated, project(updated)
 
         _, history = jax.lax.scan(combine, initial, (inputs, keys))
@@ -148,9 +185,9 @@ def run_filter_steps[P, S, E, O](
         callable(getattr(algorithm, name, None))
         for name in ("initialize", "predict", "update")
     ):
-        raise TypeError("Expected a split filter or a prepare/combine filter.")
-    split = cast(SplitSteps[P, S], algorithm)
-    project_split = cast(Callable[[P, S], O], gather)
+        raise TypeError("Expected a predict/update filter or a prepare/combine filter.")
+    predict_update = cast(PredictUpdateSteps[P, S], algorithm)
+    project_predict_update = cast(Callable[[P, S], O], gather)
     if split_keys is not None:
         if key is None:
             raise ValueError("An explicit split key schedule requires a PRNG key.")
@@ -160,20 +197,34 @@ def run_filter_steps[P, S, E, O](
     else:
         pairs = jax.vmap(lambda k: jax.random.split(k, 2))(keys)
         predict_keys, update_keys = pairs[:, 0], pairs[:, 1]
-    return run_split_steps(
-        split, inputs, project_split, init_key, predict_keys, update_keys
+    return run_predict_update_steps(
+        predict_update,
+        inputs,
+        project_predict_update,
+        init_key,
+        predict_keys,
+        update_keys,
     )
 
 
-def run_split_steps[P, S, O](
-    algorithm: SplitSteps[P, S],
-    inputs: filter_types.FilterInputs,
+def run_predict_update_steps[P, S, O](
+    algorithm: PredictUpdateSteps[P, S],
+    inputs: FilterInputs,
     gather: Callable[[P, S], O],
     init_key: PRNGKeyArray | None,
     predict_keys: Array | None,
     update_keys: Array | None,
 ) -> O:
-    """Run split steps with explicit keys, including backend-specific key schedules."""
+    """Run predict/update steps with a key schedule supplied by the caller.
+
+    Update the initial prior with the first observation. At later times,
+    predict from the last filtered state before updating. The prior and
+    filtered state can have different pytree structures. Call `gather` with
+    both at each step and stack its results over time.
+
+    `predict_keys` and `update_keys` each have one entry per observation if
+    supplied. The first prediction key is unused.
+    """
     first = jax.tree.map(lambda xs: xs[0], inputs)
     prior = algorithm.initialize(first, key=init_key)
     first_key = None if update_keys is None else update_keys[0]
@@ -188,9 +239,7 @@ def run_split_steps[P, S, O](
 
     def step(
         filtered: S,
-        args: tuple[
-            filter_types.FilterInputs, PRNGKeyArray | None, PRNGKeyArray | None
-        ],
+        args: tuple[FilterInputs, PRNGKeyArray | None, PRNGKeyArray | None],
     ) -> tuple[S, O]:
         x, pred_key, upd_key = args
         predicted = jax.lax.cond(
@@ -215,8 +264,13 @@ def filter_history(
     ctrl_times: Real[Array, " control_time"] | None = None,
     ctrl_values: Real[Array, "control_time control_dim"] | None = None,
     include_initial: bool = False,
-) -> tuple[Array, filter_types.FilterOutputs]:
-    """Bind one model, scan its steps and collect its selected history."""
+) -> tuple[Array, FilterOutputs]:
+    """Bind a filter to the model and collect its output history.
+
+    Each call to `gather_outputs` must return a `FilterOutputs` with a scalar
+    cumulative log likelihood. If `include_predicted_observations` is disabled
+    on the config, drop that field before stacking the results.
+    """
     if config.requires_key and key is None:
         raise ValueError(
             f"{type(config).__name__} requires a PRNG key: set 'crn_seed' or run inside a NumPyro seeded context."
@@ -234,9 +288,9 @@ def filter_history(
     if not custom and config.filter_source == "cd_dynamax" and key is not None:
         key = jax.random.key_data(key)
 
-    def gather(*step) -> filter_types.FilterOutputs:
+    def gather(*step) -> FilterOutputs:
         output = config.gather_outputs(*step)
-        if not isinstance(output, filter_types.FilterOutputs):
+        if not isinstance(output, FilterOutputs):
             raise TypeError("gather_outputs must return FilterOutputs.")
         if jnp.ndim(output.log_normalizing_constant) != 0:
             raise ValueError("Expected a scalar cumulative log likelihood per step.")
@@ -265,14 +319,19 @@ def filter_history(
 
 
 def map_outputs_to_dists(
-    outputs: filter_types.FilterOutputs | CDPosterior | CuthbertState,
+    outputs: FilterOutputs | CDPosterior | CuthbertState,
     config: _FilterConfig,
     plate_shapes: tuple[int, ...] = (),
     *,
     continuous_time: bool,
 ) -> list[Distribution]:
-    """Construct per-time beliefs from the representation selected by the projection."""
-    if isinstance(outputs, filter_types.FilterOutputs):
+    """Turn the output history into one filtered distribution per time.
+
+    Read the belief from Gaussian moments, weighted particles, or the native
+    CD-Dynamax or Cuthbert state. Plate dimensions remain batch dimensions
+    of the returned distributions.
+    """
+    if isinstance(outputs, FilterOutputs):
         outputs = outputs.belief
     if isinstance(outputs, CDPosterior):
         return _posterior_sequence_to_dists(

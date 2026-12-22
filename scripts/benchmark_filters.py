@@ -23,6 +23,11 @@ import numpy as np
 from cuthbert import filter as native_filter
 
 import dynestyx as dsx
+from dynestyx.inference.filter_interface import run_filter_steps, step_inputs
+from dynestyx.inference.filter_types import FilterOutputs
+from dynestyx.inference.integrations.cuthbert.discrete_filter import (
+    build_cuthbert_filter,
+)
 
 
 def model(a):
@@ -32,13 +37,7 @@ def model(a):
 
 
 def sequential_runner(method):
-    from dynestyx.inference.filter_interface import (
-        run_filter_steps,
-        step_inputs,
-    )
-    from dynestyx.inference.filter_types import FilterOutputs
-
-    class SplitKF(dsx.configs.PredictUpdateFilterConfig):
+    class PredictUpdateKF(dsx.configs.PredictUpdateFilterConfig):
         def initialize(self, model, inputs, *, key):
             return jnp.zeros(4), jnp.eye(4), jnp.zeros(())
 
@@ -66,11 +65,11 @@ def sequential_runner(method):
             mean, cov, score = filtered
             return FilterOutputs(score, mean, cov)
 
-    split = SplitKF()
+    predict_update = PredictUpdateKF()
 
-    class CombinedKF(dsx.configs.PrepareCombineFilterConfig):
+    class PrepareCombineKF(dsx.configs.PrepareCombineFilterConfig):
         def init_prepare(self, model, *, key):
-            return split.initialize(model, None, key=key)
+            return predict_update.initialize(model, None, key=key)
 
         def filter_prepare(self, model, inputs, *, key):
             return inputs
@@ -79,15 +78,15 @@ def sequential_runner(method):
             prior = jax.lax.cond(
                 x.is_first_step,
                 lambda: state,
-                lambda: split.predict(model, state, x, key=None),
+                lambda: predict_update.predict(model, state, x, key=None),
             )
-            return split.update(model, prior, x, key=None)
+            return predict_update.update(model, prior, x, key=None)
 
         def gather_outputs(self, filtered):
-            return split.gather_outputs(None, filtered)
+            return predict_update.gather_outputs(None, filtered)
 
-    combined = CombinedKF()
-    config = split if method == "split" else combined
+    prepare_combine = PrepareCombineKF()
+    config = predict_update if method == "split" else prepare_combine
 
     def run(a, ys):
         dynamics = model(a)
@@ -97,11 +96,11 @@ def sequential_runner(method):
         if method == "manual":
 
             def body(state, x):
-                updated = combined.filter_combine(dynamics, state, x)
-                return updated, combined.gather_outputs(updated)
+                updated = prepare_combine.filter_combine(dynamics, state, x)
+                return updated, prepare_combine.gather_outputs(updated)
 
             return jax.lax.scan(
-                body, combined.init_prepare(dynamics, key=None), inputs
+                body, prepare_combine.init_prepare(dynamics, key=None), inputs
             )[1]
         return run_filter_steps(
             config.build_filter(dynamics), inputs, None, config.gather_outputs
@@ -111,11 +110,6 @@ def sequential_runner(method):
 
 
 def associative_runner(native):
-    from dynestyx.inference.filter_interface import run_filter_steps, step_inputs
-    from dynestyx.inference.integrations.cuthbert.discrete_filter import (
-        build_cuthbert_filter,
-    )
-
     def run(a, ys):
         dynamics = model(a)
         config = dsx.configs.KFConfig(filter_source="cuthbert", associative=True)

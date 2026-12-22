@@ -20,7 +20,7 @@ from dynestyx.inference.filter_types import (
     FilterInputs,
     FilterOutputs,
     PredictedObservationOutputs,
-    SplitFilter,
+    PredictUpdateFilter,
 )
 
 
@@ -40,7 +40,7 @@ def make_model(a):
     )
 
 
-class LinearSplit(PredictUpdateFilterConfig[Belief, Belief]):
+class LinearPredictUpdate(PredictUpdateFilterConfig[Belief, Belief]):
     def initialize(self, model, inputs, *, key):
         prior = model.initial_condition
         return Belief(prior.mean, prior.covariance_matrix, jnp.array(0.0))
@@ -66,7 +66,7 @@ class LinearSplit(PredictUpdateFilterConfig[Belief, Belief]):
         return gather(filtered)
 
 
-class LinearCombine(PrepareCombineFilterConfig[FilterInputs, Belief]):
+class LinearPrepareCombine(PrepareCombineFilterConfig[FilterInputs, Belief]):
     def init_prepare(self, model, *, key):
         prior = model.initial_condition
         return Belief(prior.mean, prior.covariance_matrix, jnp.array(0.0))
@@ -75,13 +75,13 @@ class LinearCombine(PrepareCombineFilterConfig[FilterInputs, Belief]):
         return inputs
 
     def filter_combine(self, model, state, x):
-        split = LinearSplit()
+        predict_update = LinearPredictUpdate()
         prior = jax.lax.cond(
             x.is_first_step,
             lambda: state,
-            lambda: split.predict(model, state, x, key=None),
+            lambda: predict_update.predict(model, state, x, key=None),
         )
-        return split.update(model, prior, x, key=None)
+        return predict_update.update(model, prior, x, key=None)
 
     def gather_outputs(self, filtered: Belief) -> FilterOutputs:
         return gather(filtered)
@@ -93,7 +93,7 @@ def gather(state):
     )
 
 
-@pytest.mark.parametrize("config", [LinearSplit(), LinearCombine()])
+@pytest.mark.parametrize("config", [LinearPredictUpdate(), LinearPrepareCombine()])
 @pytest.mark.parametrize("length", [1, 3])
 def test_filter_contracts(config, length):
     data = dict(
@@ -146,8 +146,8 @@ def test_keys_and_nested_plates():
     class RandomWalk(PredictUpdateFilterConfig[jax.Array, Filtered]):
         def build_filter(
             self, model: dsx.DynamicalModel
-        ) -> SplitFilter[jax.Array, Filtered]:
-            return SplitFilter(
+        ) -> PredictUpdateFilter[jax.Array, Filtered]:
+            return PredictUpdateFilter(
                 lambda x, *, key: noise(key),
                 lambda state, x, *, key: state.mean + noise(key),
                 lambda prior, x, *, key: Filtered(prior + noise(key)),
@@ -220,7 +220,7 @@ def test_plated_custom_particles_recording():
 
     class ParticleConfig(PredictUpdateFilterConfig[jax.Array, jax.Array]):
         def build_filter(self, model):
-            return SplitFilter(
+            return PredictUpdateFilter(
                 lambda x, *, key: particles,
                 lambda state, x, *, key: state,
                 lambda state, x, *, key: state,

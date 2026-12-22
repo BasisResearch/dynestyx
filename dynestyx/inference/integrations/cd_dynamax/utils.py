@@ -23,7 +23,7 @@ from cd_dynamax.src.continuous_discrete_linear_gaussian_ssm.cdlgssm_utils import
 from jaxtyping import Array, PRNGKeyArray
 
 from dynestyx.discretization.ode_flow import _ODEFlowStateEvolution
-from dynestyx.inference.filter_types import FilterInputs, SplitFilter
+from dynestyx.inference.filter_types import FilterInputs, PredictUpdateFilter
 from dynestyx.inference.integrations.utils import squeeze_leading_singletons
 from dynestyx.models import (
     AffineDrift,
@@ -592,7 +592,7 @@ def gaussian_filter(
     ],
     *,
     save_forecasts: bool = False,
-) -> SplitFilter[GaussianPrior, PosteriorGSSMFiltered]:
+) -> PredictUpdateFilter[GaussianPrior, PosteriorGSSMFiltered]:
     """condition returns the likelihood increment, filtered moments and diagnostics."""
 
     def initialize(x: FilterInputs, *, key: PRNGKeyArray | None) -> GaussianPrior:
@@ -625,4 +625,4 @@ def gaussian_filter(
             **diagnostics,
         )
 
-    return SplitFilter(initialize, predict, update)
+    return PredictUpdateFilter(initialize, predict, update)

@@ -1,10 +1,14 @@
-"""Public callback and output types for custom filtering algorithms."""
+"""The records and callbacks used by custom filters.
 
-import dataclasses
+`FilterInputs` describes what a step knows about the current observation.
+The filter can represent its internal belief however it likes. It returns the
+parts Dynestyx should keep in `FilterOutputs`.
+"""
+
 from collections.abc import Callable
 from typing import NamedTuple, NotRequired, Protocol, TypedDict, runtime_checkable
 
-import jax
+import equinox as eqx
 from cd_dynamax.dynamax.linear_gaussian_ssm.inference import PosteriorGSSMFiltered
 from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
     PosteriorCDNLSSMFiltered,
@@ -26,7 +30,21 @@ class FilterObservations(TypedDict):
 
 
 class FilterInputs(NamedTuple):
-    """One observation or a sequence with a leading time axis."""
+    """The observation, time, and controls for a filter step.
+
+    Callbacks get one row at a time. The runner also uses this record for a
+    whole sequence, with time as the leading axis after any plate dimensions.
+
+    Attributes:
+        y: Observation at the current time.
+        u: Control at the current time, for the observation model.
+        u_prev: Control at the previous time, for the transition into this step.
+        time: Time of the current observation.
+        time_prev: Time of the previous observation. At the first observation,
+            `step_inputs` fills this with `time` and fills `u_prev` with `u`.
+        is_first_step: True at the first observation. A prepare/combine filter
+            can use this to update its initial prior directly.
+    """
 
     y: Shaped[Array, "*batch_time observation_dim"]
     u: Real[Array, "*batch_time control_dim"]
@@ -38,6 +56,8 @@ class FilterInputs(NamedTuple):
 
 @runtime_checkable
 class Initialize[Prior](Protocol):
+    """Return the prior at the first observation time."""
+
     def __call__(
         self, inputs: FilterInputs, /, *, key: PRNGKeyArray | None
     ) -> Prior: ...
@@ -45,6 +65,8 @@ class Initialize[Prior](Protocol):
 
 @runtime_checkable
 class Predict[Prior, State](Protocol):
+    """Forecast the current state from the previous filtered state."""
+
     def __call__(
         self, filtered: State, inputs: FilterInputs, /, *, key: PRNGKeyArray | None
     ) -> Prior: ...
@@ -52,13 +74,20 @@ class Predict[Prior, State](Protocol):
 
 @runtime_checkable
 class Update[Prior, State](Protocol):
+    """Condition the prior on `inputs.y` and return the filtered state."""
+
     def __call__(
         self, prior: Prior, inputs: FilterInputs, /, *, key: PRNGKeyArray | None
     ) -> State: ...
 
 
-class SplitFilter[Prior, State](NamedTuple):
-    """initialize and predict return a prior; update returns the filtered state."""
+class PredictUpdateFilter[Prior, State](NamedTuple):
+    """Bundle the three callbacks for a predict/update filter.
+
+    Return this from `build_filter(model)` when defining the callbacks yourself.
+    `initialize` and `predict` return a prior. `update` returns the state that
+    the next prediction will use. Those two representations can differ.
+    """
 
     initialize: Initialize[Prior]
     predict: Predict[Prior, State]
@@ -66,8 +95,12 @@ class SplitFilter[Prior, State](NamedTuple):
 
 
 @runtime_checkable
-class SplitSteps[Prior, State](Protocol):
-    """Structural contract for SplitFilter and algorithms with matching methods."""
+class PredictUpdateSteps[Prior, State](Protocol):
+    """The methods the runner needs from a predict/update algorithm.
+
+    A `PredictUpdateFilter` satisfies this protocol. An object with the same methods
+    can also be returned from `build_filter(model)`.
+    """
 
     def initialize(
         self, inputs: FilterInputs, /, *, key: PRNGKeyArray | None
@@ -81,8 +114,16 @@ class SplitSteps[Prior, State](Protocol):
 
 
 @runtime_checkable
-class CombinedSteps[Prepared, State](Protocol):
-    """Sequential preparation may return a different pytree from the filtered state."""
+class PrepareCombineSteps[Prepared, State](Protocol):
+    """The methods the runner needs from a prepare/combine algorithm.
+
+    `init_prepare` sets up the initial state. `filter_prepare` uses the current
+    inputs alone, then `filter_combine` incorporates the prepared observation
+    into the previous state. In a sequential filter, the prepared element and
+    filtered state can have different pytree structures. For parallel
+    execution, the same combine operation must work on adjacent blocks of
+    prepared observations and be associative.
+    """
 
     def init_prepare(self, *, key: PRNGKeyArray | None) -> State: ...
     def filter_prepare(
@@ -91,10 +132,20 @@ class CombinedSteps[Prepared, State](Protocol):
     def filter_combine(self, previous: State, prepared: Prepared, /) -> State: ...
 
 
-@jax.tree_util.register_dataclass
-@dataclasses.dataclass(frozen=True)
-class PredictedObservationOutputs:
-    """Predicted observations for one step or a plate- and time-indexed history."""
+class PredictedObservationOutputs(eqx.Module):
+    """What the filter predicted before seeing the current observation.
+
+    A filter can return the moments or ensemble members it has available.
+    The runner stacks these fields over time, after any plate dimensions.
+
+    Attributes:
+        mean: Predictive mean in observation space.
+        cov: Covariance of the projected state before adding observation noise.
+        obs_cov: Full predictive covariance, including observation noise.
+        ensemble: Projected forecast members before adding observation noise.
+        obs_ensemble: Forecast observations sampled with observation noise.
+        noise_cov: Covariance of the observation noise.
+    """
 
     mean: Float[Array, "*batch_time observation_dim"] | None = None
     cov: Float[Array, "*batch_time observation_dim observation_dim"] | None = None
@@ -105,10 +156,25 @@ class PredictedObservationOutputs:
 
 
 class FilterOutputs(NamedTuple):
-    """Arrays gathered from one step, stacked over time by the runner.
+    """The part of a filter step that `gather_outputs` keeps.
 
-    Provide Gaussian moments or weighted particles for the filtered belief.
-    Optionally supply a state pytree to expose as `result.states`.
+        Give the filtered belief as either a mean and covariance or particles
+        and log weights. A supported native state can also supply the belief.
+    The arrays describe a single step when you return them.
+        The runner stacks each field over time, after any plate dimensions.
+
+        Attributes:
+            log_normalizing_constant: Cumulative log likelihood through this
+                observation. The last value becomes `result.marginal_loglik`.
+            filtered_means: Mean of the Gaussian filtered belief.
+            filtered_covariances: Covariance of the Gaussian filtered belief.
+            particles: Particle locations for a weighted filtered belief.
+            log_weights: Log weights corresponding to the particle locations.
+            predicted_observations: Forecast made before the current update, for
+                diagnostics or observation scoring.
+            extra_outputs: Named diagnostic arrays exposed as `result.extra_outputs`.
+                Use the same keys and shapes at every step.
+            states: Optional state pytree exposed as `result.states`.
     """
 
     log_normalizing_constant: Real[Array, "*batch_time"]

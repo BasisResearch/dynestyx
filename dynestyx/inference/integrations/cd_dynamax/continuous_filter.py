@@ -40,7 +40,7 @@ from dynestyx.configs.filters import (
     ContinuousTimeUKFConfig,
 )
 from dynestyx.inference.filter_interface import _legacy_filter_result, filter_history
-from dynestyx.inference.filter_types import FilterObservations, SplitFilter
+from dynestyx.inference.filter_types import FilterObservations, PredictUpdateFilter
 from dynestyx.inference.integrations.cd_dynamax.utils import (
     dsx_to_cd_dynamax,
     dsx_to_cdlgssm_params,
@@ -83,7 +83,9 @@ def _diagnostics(enabled, mean, cov, obs_mean, obs_cov):
     return {}
 
 
-def build_kf(model: DynamicalModel, config: ContinuousTimeKFConfig) -> SplitFilter:
+def build_kf(
+    model: DynamicalModel, config: ContinuousTimeKFConfig
+) -> PredictUpdateFilter:
     params = dsx_to_cdlgssm_params(model)
     solver = {
         "dt0": config.diffeqsolve_dt0,
@@ -128,7 +130,9 @@ def build_kf(model: DynamicalModel, config: ContinuousTimeKFConfig) -> SplitFilt
     )
 
 
-def build_ekf(model: DynamicalModel, config: ContinuousTimeEKFConfig) -> SplitFilter:
+def build_ekf(
+    model: DynamicalModel, config: ContinuousTimeEKFConfig
+) -> PredictUpdateFilter:
     params, _ = dsx_to_cd_dynamax(model)
     hp = build_filter_hyperparams(
         filter_type="EKF",
@@ -163,7 +167,9 @@ def build_ekf(model: DynamicalModel, config: ContinuousTimeEKFConfig) -> SplitFi
     return gaussian_filter(initial, predict, condition)
 
 
-def build_ukf(model: DynamicalModel, config: ContinuousTimeUKFConfig) -> SplitFilter:
+def build_ukf(
+    model: DynamicalModel, config: ContinuousTimeUKFConfig
+) -> PredictUpdateFilter:
     params, _ = dsx_to_cd_dynamax(model)
     hp = build_filter_hyperparams(
         filter_type="UKF",
@@ -218,7 +224,9 @@ def build_ukf(model: DynamicalModel, config: ContinuousTimeUKFConfig) -> SplitFi
     return gaussian_filter(initial, predict, condition)
 
 
-def build_enkf(model: DynamicalModel, config: ContinuousTimeEnKFConfig) -> SplitFilter:
+def build_enkf(
+    model: DynamicalModel, config: ContinuousTimeEnKFConfig
+) -> PredictUpdateFilter:
     params, _ = dsx_to_cd_dynamax(model)
     hp = build_filter_hyperparams(
         filter_type="EnKF",
@@ -293,10 +301,12 @@ def build_enkf(model: DynamicalModel, config: ContinuousTimeEnKFConfig) -> Split
             marginal_loglik=ll, filtered_means=mean, filtered_covariances=cov, **fields
         )
 
-    return SplitFilter(initialize, predict, update)
+    return PredictUpdateFilter(initialize, predict, update)
 
 
-def build_dpf(model: DynamicalModel, config: ContinuousTimeDPFConfig) -> SplitFilter:
+def build_dpf(
+    model: DynamicalModel, config: ContinuousTimeDPFConfig
+) -> PredictUpdateFilter:
     if config.resampling_method.base_method != "multinomial":
         raise ValueError("Only multinomial resampling is supported for CD-Dynamax DPF.")
     backend = ContDiscreteNonlinearSSM(
@@ -375,7 +385,7 @@ def build_dpf(model: DynamicalModel, config: ContinuousTimeDPFConfig) -> SplitFi
         )
         return (next_particles, next_weights, ll + increment), posterior
 
-    return SplitFilter(initialize, predict, update)
+    return PredictUpdateFilter(initialize, predict, update)
 
 
 def compute_continuous_filter(

@@ -16,7 +16,7 @@ from jaxtyping import Array, PRNGKeyArray, Real
 
 from dynestyx.configs.filters import BaseFilterConfig, EKFConfig, KFConfig, UKFConfig
 from dynestyx.inference.filter_interface import _legacy_filter_result, filter_history
-from dynestyx.inference.filter_types import FilterObservations, SplitFilter
+from dynestyx.inference.filter_types import FilterObservations, PredictUpdateFilter
 from dynestyx.inference.integrations.cd_dynamax.utils import (
     _require_constant_linear_gaussian_fields,
     gaussian_filter,
@@ -103,7 +103,7 @@ def _prepare_inputs(
     return emissions, inputs
 
 
-def build_kf(dynamics: DynamicalModel) -> SplitFilter:
+def build_kf(dynamics: DynamicalModel) -> PredictUpdateFilter:
     params = _lti_to_lgssm_params(dynamics)
     F, b, B, Q = params.dynamics
     H, d, D, R = params.emissions
@@ -124,7 +124,7 @@ def build_kf(dynamics: DynamicalModel) -> SplitFilter:
     )
 
 
-def build_ekf(dynamics: DynamicalModel) -> SplitFilter:
+def build_ekf(dynamics: DynamicalModel) -> PredictUpdateFilter:
     params_nl = gaussian_to_nlgssm_params(dynamics)
     f, h = params_nl.dynamics_function, params_nl.emission_function
     Q, R = params_nl.dynamics_covariance, params_nl.emission_covariance
@@ -154,7 +154,7 @@ def build_ekf(dynamics: DynamicalModel) -> SplitFilter:
     )
 
 
-def build_ukf(dynamics: DynamicalModel, config: UKFConfig) -> SplitFilter:
+def build_ukf(dynamics: DynamicalModel, config: UKFConfig) -> PredictUpdateFilter:
     params_nl = gaussian_to_nlgssm_params(dynamics)
     f, h = params_nl.dynamics_function, params_nl.emission_function
     Q, R = params_nl.dynamics_covariance, params_nl.emission_covariance
