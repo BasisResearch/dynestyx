@@ -265,6 +265,14 @@ Welcome to the `dynestyx` examples page
 
 <div class="grid cards" markdown>
 
+-   ![Radial velocity estimates from dynamics-only and joint fits compared with the simulated truth on a held-out orbit](assets/gallery/ensemble_3dvar_colearning.png)
+
+    **[Co-learn orbital dynamics and an ensemble filter](deep_dives/ensemble_3dvar_colearning.ipynb)**
+
+    Fit orbital dynamics and an ensemble 3DVar filter from noisy position measurements, then compare how well the fits recover hidden velocity on held-out trajectories.
+
+    <!-- Thumbnail source: cell held-out-plots, output 0. Retained the radial velocity panel. -->
+
 -   ![True and inferred FitzHugh–Nagumo coefficients show similar patterns of nonzero terms](assets/gallery/fhn_sparse_id.png)
 
     **[Sparse identification of FitzHugh–Nagumo dynamics](deep_dives/fhn_sparse_id.ipynb)**
