@@ -185,6 +185,15 @@ Welcome to the `dynestyx` examples page
 
 <div class="grid cards" markdown>
 
+-   ![Gauss–Hermite and unscented Kalman filter estimates compared with the true latent state](assets/gallery/custom_gauss_hermite_filter.png)
+
+    **[Build a custom filter with Dynestyx](deep_dives/custom_gauss_hermite_filter.ipynb)**
+
+    Implement a Gauss–Hermite filter and compare its state estimates with an
+    unscented Kalman filter on a nonlinear model.
+
+    <!-- Thumbnail source: cell c422aed4, output 2. Retained the latent-state panel. -->
+
 -   ![Runtime and speedup curves compare sequential and associative Kalman filtering across sequence lengths](assets/gallery/discrete_time_kf_associative_scaling.png)
 
     **[Scaling the associative Cuthbert Kalman filter](deep_dives/discrete_time_kf_associative_scaling.ipynb)**
@@ -255,6 +264,14 @@ Welcome to the `dynestyx` examples page
 #### Learning dynamics
 
 <div class="grid cards" markdown>
+
+-   ![Radial velocity estimates from dynamics-only and joint fits compared with the simulated truth on a held-out orbit](assets/gallery/ensemble_3dvar_colearning.png)
+
+    **[Co-learn orbital dynamics and an ensemble filter](deep_dives/ensemble_3dvar_colearning.ipynb)**
+
+    Fit orbital dynamics and an ensemble 3DVar filter from noisy position measurements, then compare how well the fits recover hidden velocity on held-out trajectories.
+
+    <!-- Thumbnail source: cell held-out-plots, output 0. Retained the radial velocity panel. -->
 
 -   ![True and inferred FitzHugh–Nagumo coefficients show similar patterns of nonzero terms](assets/gallery/fhn_sparse_id.png)
 
