@@ -41,14 +41,14 @@ The marginal likelihood always contributes to inference. To also return it as a 
 
 ## Custom filters
 
-Dynestyx also supports building custom filters, which are structured equinox modules. We provide two different types of custom filter interface; the first corresponds to the "predict/update" (or forecast/analysis) model of filtering, while the second corresponds to the "prepare/combine" model used by cuthbert. 
+Dynestyx also supports building custom filters, which are structured equinox modules. We provide two different types of custom filter interface; the first corresponds to the "predict/update" (or forecast/analysis) model of filtering, while the second corresponds to the "prepare/combine" model used by cuthbert.
 
 ### Predict and update
 
-The predict/update split of a filter starts with with some belief $q(x_k)$, predicts $q(x_{k+1}^-)$ (i.e., the distribution of $x_{k+1}$ _before_ the observation $y_k$), and then updates based on the observation $y_k$ to yield $q(x_{k+1})$. A `PredictUpdateFilterConfig` uses callbacks `initialize` to initialize the filter, then `predict` and `update` for these two steps. In more specificity:
+The predict/update split of a filter starts with some belief $q(x_k)$, predicts $q_{k+1}^-(x)$ (i.e., the distribution of $x_{k+1}$ _before_ the observation $y_{k+1}$), and then updates based on the observation $y_{k+1}$ to yield $q(x_{k+1})$. A `PredictUpdateFilterConfig` uses callbacks `initialize` to initialize the filter, then `predict` and `update` for these two steps. In more specificity:
 
-1. `initialize(self, model, inputs, *, key)` returns the prior $q_0^-(x)=p(x_1=x)$ at the first observation time, with cumulative log likelihood initialized to zero. Dynestyx passes this prior directly to `update` for the first observation.
-2. `predict(self, model, filtered, inputs, *, key)` propagates the previous filtered belief through the model transition. For $k>0$, return a representation or approximation of $q_k^-(x)=\int p(x_k=x\mid x_{k-1}=z,u_{k-1})\,q_{k-1}(z)\,dz$. The interval endpoints are `inputs.time_prev` and `inputs.time`, and its control is `inputs.u_prev`.
+1. `initialize(self, model, inputs, *, key)` returns the prior $q_1^-(x)=p(x_1=x)$ at the first observation time, with cumulative log likelihood initialized to zero. Dynestyx passes this prior directly to `update` for the first observation.
+2. `predict(self, model, filtered, inputs, *, key)` propagates the previous filtered belief through the model transition. For $k>1$, return a representation or approximation of $q_k^-(x)=\int p(x_k=x\mid x_{k-1}=z,u_{k-1})\,q_{k-1}(z)\,dz$. The interval endpoints are `inputs.time_prev` and `inputs.time`, and its control is `inputs.u_prev`.
 3. `update(self, model, prior, inputs, *, key)` conditions the predictive belief on `inputs.y`. With observation likelihood $g_k(x)=p(y_k\mid x_k=x,u_k)$, the predictive probability or density of the observation is $Z_k=\int g_k(x)\,q_k^-(x)\,dx$. Return a filtered state representing $q_k(x)=g_k(x)\,q_k^-(x)/Z_k$ and carry forward the cumulative log likelihood $\ell_k=\ell_{k-1}+\log Z_k$. Approximate filters use their own approximations to these integrals.
 
 ### Prepare and combine
@@ -59,8 +59,10 @@ For parallel filtering, each prepared element must also be a valid operand for c
 
 ### Gathering outputs
 
-We allow considerable flexibility in the states internal to a filter; to normalize these internal implementation details, you must also specify `gather_outputs` to return a `FilterOutput`. 
-For a predict/update filter, one must specify `gather_outputs(self, prior, filtered)`, and for a prepare/combine filter, `gather_outputs(self, filtered)`. The last $\ell_k$ becomes the value of `result.marginal_loglik` used in inference. For better evaluation tools, one may also specify `predicted_observations` describe $p(y_k\mid y_{1:k-1})$. A fixed dictionary of diagnostic arrays becomes `result.extra_outputs`, with leading plate dimensions followed by observation time.
+We allow considerable flexibility in the states internal to a filter; to normalize these internal implementation details, you must also specify `gather_outputs` to return a `FilterOutputs`.
+For a predict/update filter, one must specify `gather_outputs(self, prior, filtered)`, and for a prepare/combine filter, `gather_outputs(self, filtered)`. The last $\ell_k$ becomes the value of `result.marginal_loglik` used in inference. For better evaluation tools, one may also specify `predicted_observations` to describe $p(y_k\mid y_{1:k-1})$. A fixed dictionary of diagnostic arrays becomes `result.extra_outputs`, with leading plate dimensions followed by observation time.
+
+When binding a supported native Cuthbert filter or CD-Dynamax posterior as `states`, the native state already provides the filtered belief. For example, a combined Cuthbert Kalman filter can return `FilterOutputs(filtered.log_normalizing_constant, states=filtered)`. This preserves the Cholesky factors in `result.states`. A CD-Dynamax predict/update filter can use its step posterior’s cumulative `marginal_loglik` as the first argument.
 
 [Build a custom filter with Dynestyx](../../../deep_dives/custom_gauss_hermite_filter.ipynb)
 

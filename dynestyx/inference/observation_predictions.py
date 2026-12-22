@@ -26,7 +26,7 @@ from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
 )
-from dynestyx.inference.filter_types import PredictedObservationOutputs
+from dynestyx.inference.filter_types import FilterOutputs, PredictedObservationOutputs
 from dynestyx.inference.utils.plate_utils import _make_plate_in_axes
 from dynestyx.models import DynamicalModel
 from dynestyx.models.covariances import covariance_matrix
@@ -448,6 +448,10 @@ def extract_filter_predictions(
     """
     if not filter_config.include_predicted_observations or posterior is None:
         return None
+    if isinstance(posterior, FilterOutputs):
+        if posterior.predicted_observations is not None or posterior.states is None:
+            return posterior.predicted_observations
+        posterior = posterior.states
 
     if isinstance(
         filter_config,

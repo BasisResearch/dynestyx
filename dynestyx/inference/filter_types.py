@@ -5,10 +5,28 @@ The filter can represent its internal belief however it likes. It returns the
 parts Dynestyx should keep in `FilterOutputs`.
 """
 
-from typing import NamedTuple, Protocol, runtime_checkable
+from collections.abc import Callable
+from typing import NamedTuple, NotRequired, Protocol, TypedDict, runtime_checkable
 
 import equinox as eqx
+from cd_dynamax.dynamax.linear_gaussian_ssm.inference import PosteriorGSSMFiltered
+from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
+    PosteriorCDNLSSMFiltered,
+)
+from cuthbert.ensemble_kalman.ensemble_kalman_filter import EnKFState
+from cuthbert.gaussian.kalman import KalmanFilterState
+from cuthbert.gaussian.taylor import LinearizedKalmanFilterState
+from cuthbert.smc.particle_filter import ParticleFilterState
 from jaxtyping import Array, Bool, Float, PRNGKeyArray, Real, Shaped
+
+
+class FilterObservations(TypedDict):
+    """Observation and control arrays for one unbatched forward pass."""
+
+    obs_times: Real[Array, " obs_time"]
+    obs_values: Shaped[Array, "obs_time observation_dim"]
+    ctrl_times: NotRequired[Real[Array, " control_time"] | None]
+    ctrl_values: NotRequired[Real[Array, "control_time control_dim"] | None]
 
 
 class FilterInputs(NamedTuple):
@@ -140,22 +158,23 @@ class PredictedObservationOutputs(eqx.Module):
 class FilterOutputs(NamedTuple):
     """The part of a filter step that `gather_outputs` keeps.
 
-    Give the filtered belief as either a mean and covariance or particles
-    and log weights. The arrays describe a single step when you return them.
-    The runner stacks each field over time, after any plate dimensions.
+        Give the filtered belief as either a mean and covariance or particles
+        and log weights. A supported native state can also supply the belief.
+    The arrays describe a single step when you return them.
+        The runner stacks each field over time, after any plate dimensions.
 
-    Attributes:
-        log_normalizing_constant: Cumulative log likelihood through this
-            observation. The last value becomes `result.marginal_loglik`.
-        filtered_means: Mean of the Gaussian filtered belief.
-        filtered_covariances: Covariance of the Gaussian filtered belief.
-        particles: Particle locations for a weighted filtered belief.
-        log_weights: Log weights corresponding to the particle locations.
-        predicted_observations: Forecast made before the current update, for
-            diagnostics or observation scoring.
-        extra_outputs: Named diagnostic arrays exposed as `result.extra_outputs`.
-            Use the same keys and shapes at every step.
-        states: Optional state pytree exposed as `result.states`.
+        Attributes:
+            log_normalizing_constant: Cumulative log likelihood through this
+                observation. The last value becomes `result.marginal_loglik`.
+            filtered_means: Mean of the Gaussian filtered belief.
+            filtered_covariances: Covariance of the Gaussian filtered belief.
+            particles: Particle locations for a weighted filtered belief.
+            log_weights: Log weights corresponding to the particle locations.
+            predicted_observations: Forecast made before the current update, for
+                diagnostics or observation scoring.
+            extra_outputs: Named diagnostic arrays exposed as `result.extra_outputs`.
+                Use the same keys and shapes at every step.
+            states: Optional state pytree exposed as `result.states`.
     """
 
     log_normalizing_constant: Real[Array, "*batch_time"]
@@ -170,3 +189,25 @@ class FilterOutputs(NamedTuple):
     predicted_observations: PredictedObservationOutputs | None = None
     extra_outputs: dict[str, Array] | None = None
     states: object = None
+
+    @property
+    def belief(self) -> "FilterOutputs | CDPosterior | CuthbertState":
+        """Prefer explicitly gathered belief arrays, then use a native state."""
+        if isinstance(self.states, (CDPosterior, CuthbertState)) and all(
+            field is None
+            for field in (
+                self.filtered_means,
+                self.filtered_covariances,
+                self.particles,
+                self.log_weights,
+            )
+        ):
+            return self.states
+        return self
+
+
+CDPosterior = PosteriorGSSMFiltered | PosteriorCDNLSSMFiltered
+CuthbertState = (
+    KalmanFilterState | LinearizedKalmanFilterState | ParticleFilterState | EnKFState
+)
+type SplitKeys = Callable[[PRNGKeyArray, int], tuple[Array, Array, Array]]
