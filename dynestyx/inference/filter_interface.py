@@ -20,8 +20,12 @@ from dynestyx.configs.filters import (
     PredictUpdateFilterConfig,
     PrepareCombineFilterConfig,
 )
-from dynestyx.inference import filter_types
-from dynestyx.inference.filter_types import PredictUpdateSteps, PrepareCombineSteps
+from dynestyx.inference.filter_types import (
+    FilterInputs,
+    FilterOutputs,
+    PredictUpdateSteps,
+    PrepareCombineSteps,
+)
 from dynestyx.inference.utils.distribution_utils import (
     _gaussian_sequence_to_dists,
     _particle_sequence_to_dists,
@@ -36,7 +40,7 @@ def step_inputs(
     ys: Shaped[Array, "time observation_dim"],
     ctrl_times: Real[Array, " control_time"] | None,
     controls: Real[Array, "control_time control_dim"] | None,
-) -> filter_types.FilterInputs:
+) -> FilterInputs:
     """Line up the inputs a filter needs at each observation.
 
     Controls with one row per observation are treated as aligned. For a separate
@@ -59,7 +63,7 @@ def step_inputs(
                 "ctrl_times is required to align controls to observations."
             )
         controls = controls[jnp.searchsorted(ctrl_times, times)]
-    return filter_types.FilterInputs(
+    return FilterInputs(
         ys,
         controls,
         jnp.concatenate((controls[:1], controls[:-1])),
@@ -79,7 +83,7 @@ def _prepend[T](first: T, tail: T) -> T:
 @overload
 def run_filter_steps[P, S, O](
     algorithm: PredictUpdateSteps[P, S],
-    inputs: filter_types.FilterInputs,
+    inputs: FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O],
     *,
@@ -91,7 +95,7 @@ def run_filter_steps[P, S, O](
 @overload
 def run_filter_steps[E, S, O](
     algorithm: PrepareCombineSteps[E, S],
-    inputs: filter_types.FilterInputs,
+    inputs: FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[S], O],
     *,
@@ -102,7 +106,7 @@ def run_filter_steps[E, S, O](
 
 def run_filter_steps[P, S, E, O](
     algorithm: PredictUpdateSteps[P, S] | PrepareCombineSteps[E, S],
-    inputs: filter_types.FilterInputs,
+    inputs: FilterInputs,
     key: PRNGKeyArray | None,
     gather: Callable[[P, S], O] | Callable[[S], O],
     *,
@@ -155,7 +159,7 @@ def run_filter_steps[P, S, E, O](
             return jax.vmap(project)(prefixes)
 
         def combine(
-            state: S, args: tuple[filter_types.FilterInputs, PRNGKeyArray | None]
+            state: S, args: tuple[FilterInputs, PRNGKeyArray | None]
         ) -> tuple[S, O]:
             x, k = args
             updated = prepare_combine.filter_combine(
@@ -192,7 +196,7 @@ def run_filter_steps[P, S, E, O](
 
 def run_predict_update_steps[P, S, O](
     algorithm: PredictUpdateSteps[P, S],
-    inputs: filter_types.FilterInputs,
+    inputs: FilterInputs,
     gather: Callable[[P, S], O],
     init_key: PRNGKeyArray | None,
     predict_keys: Array | None,
@@ -222,9 +226,7 @@ def run_predict_update_steps[P, S, O](
 
     def step(
         filtered: S,
-        args: tuple[
-            filter_types.FilterInputs, PRNGKeyArray | None, PRNGKeyArray | None
-        ],
+        args: tuple[FilterInputs, PRNGKeyArray | None, PRNGKeyArray | None],
     ) -> tuple[S, O]:
         x, pred_key, upd_key = args
         predicted = jax.lax.cond(
@@ -247,7 +249,7 @@ def compute_custom_filter(
     ctrl_times: Real[Array, " control_time"] | None,
     controls: Real[Array, "control_time control_dim"] | None,
     key: PRNGKeyArray | None,
-) -> filter_types.FilterOutputs:
+) -> FilterOutputs:
     """Bind a custom config to the model and collect its output history.
 
     Each call to `gather_outputs` must return a `FilterOutputs` with a scalar
@@ -256,9 +258,9 @@ def compute_custom_filter(
     """
     inputs = step_inputs(dynamics, times, values, ctrl_times, controls)
 
-    def gather(*step) -> filter_types.FilterOutputs:
+    def gather(*step) -> FilterOutputs:
         output = config.gather_outputs(*step)
-        if not isinstance(output, filter_types.FilterOutputs):
+        if not isinstance(output, FilterOutputs):
             raise TypeError("gather_outputs must return FilterOutputs.")
         if jnp.ndim(output.log_normalizing_constant) != 0:
             raise ValueError("Expected a scalar cumulative log likelihood per step.")
@@ -276,7 +278,7 @@ def compute_custom_filter(
 
 
 def map_outputs_to_dists(
-    outputs: filter_types.FilterOutputs, plate_shapes: tuple[int, ...]
+    outputs: FilterOutputs, plate_shapes: tuple[int, ...]
 ) -> list[Distribution]:
     """Turn the output history into one filtered distribution per time.
 
