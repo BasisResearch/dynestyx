@@ -6,6 +6,8 @@
 
 Why `dynestyx`? It seamlessly wraps our favorite ways to learn dynamics from messy time-series data (and there are many!) in a principled NumPyro Bayesian workflow. The engines under-the-hood address noise, partial observations, irregular samples, uncertainties, hierarchical/mixed-effect/multiple-trajectory SSMs, and just about any model class you want to try out! Don't see your favorite methods? Tell us about it---or better, contribute by submitting a Pull Request!
 
+If you already use NumPyro, [The long rollout problem in Lorenz 63](tutorials/dynamical_systems_dynestyx.ipynb) is an in-depth guide to inference for partially observed continuous-time processes in Dynestyx. Using noisy measurements of a single Lorenz coordinate, the tutorial shows how small changes in the initial state or a parameter can send a long ODE rollout away from the observations. It compares three ways to learn the parameter from the same data: fitting a single rollout, filtering, and jointly inferring the parameter and a relaxed latent trajectory.
+
 ## Features
 
 - **Unified API** — Discrete-time and continuous-time dynamical systems (SDEs, ODEs, HMMs) in one interface
