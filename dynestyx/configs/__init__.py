@@ -26,6 +26,8 @@ from dynestyx.configs.filters import (
     KFConfig,
     PFConfig,
     PFResamplingConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
     UKFConfig,
 )
 from dynestyx.configs.mcmc import (
@@ -71,6 +73,7 @@ def __dir__() -> list[str]:
 __all__ = [
     "AdaptiveMetropolisConfig",
     "AdaptiveMWGConfig",
+    "PrepareCombineFilterConfig",
     "ContinuousTimeDPFConfig",
     "ContinuousTimeEKFConfig",
     "ContinuousTimeEKFSmootherConfig",
@@ -106,6 +109,7 @@ __all__ = [
     "SDESimulatorConfig",
     "SGLDConfig",
     "SimulatorConfig",
+    "PredictUpdateFilterConfig",
     "UKFConfig",
     "UKFSmootherConfig",
 ]

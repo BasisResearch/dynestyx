@@ -1,16 +1,27 @@
-"""Filter configuration dataclasses. Shared by dispatchers and integration backends."""
+"""Filter configurations shared by dispatchers and integration backends."""
 
 import abc
 import dataclasses
 import math
 from collections.abc import Callable
-from typing import Any, Literal, Protocol
+from functools import partial
+from typing import Any, ClassVar, Literal, Protocol
 
+import equinox as eqx
 import jax.numpy as jnp
 import jax.random as jr
+from cuthbert.inference import Filter as CuthbertFilter
 from cuthbertlib.types import ScalarArrayLike
 from jaxtyping import Array, ArrayLike, PRNGKeyArray
 
+from dynestyx.inference.filter_types import (
+    FilterInputs,
+    FilterOutputs,
+    PredictUpdateFilter,
+    PredictUpdateSteps,
+    PrepareCombineSteps,
+)
+from dynestyx.models import DynamicalModel
 from dynestyx.utils.validation import _validate_nonnegative_float
 
 ResamplingBaseMethod = Literal["systematic", "multinomial", "stratified"]
@@ -176,7 +187,7 @@ class EnKFLocalizationFunctions:
 
 @dataclasses.dataclass(frozen=True)
 class BaseFilterConfig(abc.ABC):
-    r"""Shared configuration options inherited by all filter configs.
+    r"""Shared configuration options for dataclass-based filter configs.
 
     You do not instantiate this class directly; use one of the concrete
     subclasses (e.g. `KFConfig`, `PFConfig`).
@@ -258,6 +269,333 @@ class BaseFilterConfig(abc.ABC):
     filter_source: FilterSource | None = None
     cov_rescaling: float | None = None
     crn_seed: PRNGKeyArray | None = None
+
+
+def _require_steps(config: object, base: type, names: tuple[str, ...]) -> None:
+    missing = [
+        name for name in names if getattr(type(config), name) is getattr(base, name)
+    ]
+    if missing:
+        raise TypeError(
+            f"{type(config).__name__} must implement {', '.join(missing)} or override build_filter(model)."
+        )
+
+
+class _CustomFilterConfig(eqx.Module):
+    """Common options for custom filter modules."""
+
+    extra_filter_kwargs: dict = eqx.field(default_factory=dict, kw_only=True)
+    warn: bool = eqx.field(default=True, kw_only=True, static=True)
+    record_filtered_states_mean: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_states_cov: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_states_cov_diag: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_particles: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_log_weights: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_filtered_states_chol_cov: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    include_predicted_observations: bool = eqx.field(
+        default=True, kw_only=True, static=True
+    )
+    record_predicted_observations_mean: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_predicted_observations_cov: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_predicted_observations_ensemble: bool | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    record_marginal_loglik: bool = eqx.field(default=False, kw_only=True, static=True)
+    record_max_elems: int = eqx.field(default=100_000, kw_only=True, static=True)
+    filter_source: FilterSource | None = eqx.field(
+        default=None, kw_only=True, static=True
+    )
+    requires_key: ClassVar[bool] = False
+    cov_rescaling: float | None = eqx.field(default=None, kw_only=True)
+    crn_seed: PRNGKeyArray | None = eqx.field(default=None, kw_only=True)
+
+
+class PredictUpdateFilterConfig[Prior, Filtered](_CustomFilterConfig):
+    r"""Build a filter with separate prediction and update steps.
+
+    Start with a belief $q_{k-1}$ about the previous state. `predict` uses the
+    transition model to forecast $q_k^-$, the belief about $x_k$ before seeing
+    $y_k$. Then `update` uses $y_k$ to give the filtered belief $q_k$.
+
+    $$
+    q_k^-(x)=\int p(x\mid z,u_{k-1})q_{k-1}(z)\,dz,\qquad
+    q_k(x)=\frac{p(y_k\mid x,u_k)q_k^-(x)}{Z_k},
+    $$
+
+    where $Z_k=\int p(y_k\mid x,u_k)q_k^-(x)\,dx$ is the likelihood of the new
+    observation given the earlier ones. At the first observation, Dynestyx
+    passes the prior from `initialize` straight to `update`. The callbacks can
+    represent beliefs however is convenient for the filter. Use
+    `gather_outputs(prior, filtered)` to return the accumulated log likelihood
+    and the quantities you want to keep in `FilterOutputs`.
+
+    Examples:
+        In a Kalman filter, the belief is a Gaussian, so the callbacks carry a
+        mean and covariance along with the accumulated log likelihood. This
+        example uses $x_k=A x_{k-1}+w_k$ and $y_k=H x_k+v_k$, with noise
+        covariances $Q$ and $R$.
+
+        >>> import jax.numpy as jnp
+        >>> import numpy as np
+        >>> from numpyro.distributions import MultivariateNormal
+        >>> import dynestyx as dsx
+        >>> from dynestyx.configs import KFConfig, PredictUpdateFilterConfig
+        >>> from dynestyx.inference.filter_types import FilterOutputs
+        >>> class KalmanFilter(PredictUpdateFilterConfig):
+        ...     def initialize(self, model, inputs, *, key):
+        ...         initial = model.initial_condition
+        ...         return initial.mean, initial.covariance_matrix, jnp.zeros(())
+        ...
+        ...     def predict(self, model, filtered, inputs, *, key):
+        ...         mean, cov, loglik = filtered
+        ...         A, _, _, Q = model.state_evolution.params_at(
+        ...             inputs.time_prev, inputs.time
+        ...         )
+        ...         return A @ mean, A @ cov @ A.T + Q, loglik
+        ...
+        ...     def update(self, model, prior, inputs, *, key):
+        ...         mean, cov, loglik = prior
+        ...         obs = model.observation_model.params_at(inputs.time)
+        ...         H, R = obs.H, obs.R
+        ...         obs_mean = H @ mean
+        ...         innovation_cov = H @ cov @ H.T + R
+        ...         gain = jnp.linalg.solve(innovation_cov, H @ cov).T
+        ...         mean = mean + gain @ (inputs.y - obs_mean)
+        ...         loglik += MultivariateNormal(obs_mean, innovation_cov).log_prob(inputs.y)
+        ...         return mean, cov - gain @ H @ cov, loglik
+        ...
+        ...     def gather_outputs(self, prior, filtered):
+        ...         mean, cov, loglik = filtered
+        ...         return FilterOutputs(loglik, mean, cov)
+        >>> model = dsx.LTI_discrete(
+        ...     A=jnp.array([[1.0, 0.5], [0.0, 0.9]]),
+        ...     Q=0.1 * jnp.eye(2),
+        ...     H=jnp.array([[1.0, 0.0]]),
+        ...     R=jnp.array([[0.3]]),
+        ... )
+        >>> data = dict(
+        ...     obs_times=jnp.arange(3.0),
+        ...     obs_values=jnp.array([[0.1], [0.8], [-0.3]]),
+        ... )
+        >>> with dsx.Filter(KalmanFilter()):
+        ...     result = dsx.condition("obs", model, **data)
+        >>> with dsx.Filter(KFConfig(filter_source="cuthbert", associative=False)):
+        ...     reference = dsx.condition("obs", model, **data)
+        >>> np.testing.assert_allclose(
+        ...     result.log_normalizing_constant, reference.log_normalizing_constant, atol=1e-6
+        ... )
+        >>> for actual, expected in zip(result.dists, reference.dists, strict=True):
+        ...     np.testing.assert_allclose(actual.mean, expected.mean, atol=1e-6)
+        ...     np.testing.assert_allclose(
+        ...         actual.covariance_matrix, expected.covariance_matrix, atol=1e-6
+        ...     )
+    """
+
+    def initialize(
+        self,
+        model: DynamicalModel,
+        inputs: FilterInputs,
+        /,
+        *,
+        key: PRNGKeyArray | None,
+    ) -> Prior:
+        """Return the prior at the first observation time."""
+        raise NotImplementedError
+
+    def predict(
+        self,
+        model: DynamicalModel,
+        filtered: Filtered,
+        inputs: FilterInputs,
+        /,
+        *,
+        key: PRNGKeyArray | None,
+    ) -> Prior:
+        """Propagate the last filtered belief to the current observation time."""
+        raise NotImplementedError
+
+    def update(
+        self,
+        model: DynamicalModel,
+        prior: Prior,
+        inputs: FilterInputs,
+        /,
+        *,
+        key: PRNGKeyArray | None,
+    ) -> Filtered:
+        """Condition the prior on the current observation."""
+        raise NotImplementedError
+
+    def build_filter(
+        self, model: DynamicalModel
+    ) -> PredictUpdateSteps[Prior, Filtered]:
+        _require_steps(
+            self, PredictUpdateFilterConfig, ("initialize", "predict", "update")
+        )
+        return PredictUpdateFilter(
+            partial(self.initialize, model),
+            partial(self.predict, model),
+            partial(self.update, model),
+        )
+
+    @abc.abstractmethod
+    def gather_outputs(self, prior: Prior, filtered: Filtered, /) -> FilterOutputs:
+        """Select the evidence, belief, and diagnostics to retain for this observation."""
+        ...
+
+
+class PrepareCombineFilterConfig[Prepared, Filtered](_CustomFilterConfig):
+    r"""Build a filter with cuthbert's prepare/combine protocol.
+
+    We recommend looking into cuthbert documentation and code for more
+    details on the prepare/combine protocol. But in brief, you can
+    think of `filter_prepare` as packing up everything you know about an
+    observation before you have the previous belief. It might pack up $y_k$
+    and the coefficients of the transition and observation models. If $e_k$
+    is that packet and $s_k$ is the state before seeing $y_k$, then
+    `filter_combine` computes $s_{k+1}=s_k\otimes e_k$, where $\otimes$ denotes
+    the operation that incorporates a prepared observation into the filter state.
+    The new state carries the filtered belief and the log likelihood accumulated
+    so far.
+    `init_prepare` supplies $s_0$, and `gather_outputs(filtered)` returns the
+    parts of each filtered state you want to keep.
+
+    A parallel filter uses the same combine operation on neighboring blocks
+    of observations. Grouping those blocks differently must give the same result,
+    $(a\otimes b)\otimes c=a\otimes(b\otimes c)$. If your combine operation has
+    this property, set `associative = True` on the subclass and construct
+    it with `parallel=True`. You can also override `build_filter(model)` to
+    use an existing cuthbert filter.
+
+    Examples:
+        Here's a sequential Kalman filter for a scalar state. Preparation packs
+        up the coefficients and the observation. Combining them with the
+        previous state gives the next Gaussian belief.
+
+        >>> import jax.numpy as jnp
+        >>> import numpy as np
+        >>> from numpyro.distributions import Normal
+        >>> import dynestyx as dsx
+        >>> from dynestyx.configs import KFConfig, PrepareCombineFilterConfig
+        >>> from dynestyx.inference.filter_types import FilterOutputs
+        >>> class ScalarKalmanFilter(PrepareCombineFilterConfig):
+        ...     def init_prepare(self, model, *, key):
+        ...         initial = model.initial_condition
+        ...         return initial.mean[0], initial.covariance_matrix[0, 0], jnp.zeros(())
+        ...
+        ...     def filter_prepare(self, model, inputs, *, key):
+        ...         A, _, _, Q = model.state_evolution.params_at(
+        ...             inputs.time_prev, inputs.time
+        ...         )
+        ...         obs = model.observation_model.params_at(inputs.time)
+        ...         # The first observation conditions the initial prior directly.
+        ...         a = jnp.where(inputs.is_first_step, 1.0, A[0, 0])
+        ...         q = jnp.where(inputs.is_first_step, 0.0, Q[0, 0])
+        ...         return a, q, obs.H[0, 0], obs.R[0, 0], inputs.y[0]
+        ...
+        ...     def filter_combine(self, model, previous, prepared):
+        ...         mean, var, loglik = previous
+        ...         a, q, h, r, y = prepared
+        ...         mean, var = a * mean, a**2 * var + q
+        ...         obs_mean = h * mean
+        ...         innovation_var = h**2 * var + r
+        ...         gain = var * h / innovation_var
+        ...         loglik += Normal(obs_mean, jnp.sqrt(innovation_var)).log_prob(y)
+        ...         return mean + gain * (y - obs_mean), (1 - gain * h) * var, loglik
+        ...
+        ...     def gather_outputs(self, filtered):
+        ...         mean, var, loglik = filtered
+        ...         return FilterOutputs(loglik, mean[None], var[None, None])
+        >>> model = dsx.LTI_discrete(
+        ...     A=jnp.array([[0.8]]),
+        ...     Q=jnp.array([[0.1]]),
+        ...     H=jnp.array([[1.2]]),
+        ...     R=jnp.array([[0.3]]),
+        ... )
+        >>> data = dict(
+        ...     obs_times=jnp.arange(3.0),
+        ...     obs_values=jnp.array([[0.1], [0.8], [-0.3]]),
+        ... )
+        >>> with dsx.Filter(ScalarKalmanFilter()):
+        ...     result = dsx.condition("obs", model, **data)
+        >>> with dsx.Filter(KFConfig(filter_source="cuthbert", associative=False)):
+        ...     reference = dsx.condition("obs", model, **data)
+        >>> np.testing.assert_allclose(
+        ...     result.log_normalizing_constant, reference.log_normalizing_constant, atol=1e-6
+        ... )
+        >>> for actual, expected in zip(result.dists, reference.dists, strict=True):
+        ...     np.testing.assert_allclose(actual.mean, expected.mean, atol=1e-6)
+        ...     np.testing.assert_allclose(
+        ...         actual.covariance_matrix, expected.covariance_matrix, atol=1e-6
+        ...     )
+    """
+
+    parallel: bool = eqx.field(default=False, kw_only=True, static=True)
+    associative: ClassVar[bool] = False
+
+    def init_prepare(
+        self, model: DynamicalModel, /, *, key: PRNGKeyArray | None
+    ) -> Filtered:
+        """Prepare the initial scan state."""
+        raise NotImplementedError
+
+    def filter_prepare(
+        self,
+        model: DynamicalModel,
+        inputs: FilterInputs,
+        /,
+        *,
+        key: PRNGKeyArray | None,
+    ) -> Prepared:
+        """Prepare this observation independently of the previous state."""
+        raise NotImplementedError
+
+    def filter_combine(
+        self, model: DynamicalModel, previous: Filtered, prepared: Prepared, /
+    ) -> Filtered:
+        """Combine the previous state and the prepared observation."""
+        raise NotImplementedError
+
+    def build_filter(
+        self, model: DynamicalModel
+    ) -> PrepareCombineSteps[Prepared, Filtered]:
+        _require_steps(
+            self,
+            PrepareCombineFilterConfig,
+            ("init_prepare", "filter_prepare", "filter_combine"),
+        )
+        return CuthbertFilter(
+            init_prepare=partial(self.init_prepare, model),
+            filter_prepare=partial(self.filter_prepare, model),
+            filter_combine=partial(self.filter_combine, model),
+            associative=self.associative,
+        )
+
+    @abc.abstractmethod
+    def gather_outputs(self, filtered: Filtered, /) -> FilterOutputs:
+        """Select the evidence, belief, and diagnostics to retain for this observation."""
+        ...
+
+
+_FilterConfig = (
+    BaseFilterConfig | PredictUpdateFilterConfig | PrepareCombineFilterConfig
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1008,7 +1346,7 @@ class HMMConfig(BaseFilterConfig):
 HMMConfigs: tuple[type, ...] = (HMMConfig,)
 
 
-def _config_to_record_kwargs(config: BaseFilterConfig) -> dict:
+def _config_to_record_kwargs(config: _FilterConfig) -> dict:
     """Build record_kwargs dict from config. Config must have all record_* fields."""
     if isinstance(config, HMMConfig):
         return {

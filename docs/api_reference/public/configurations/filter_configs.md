@@ -2,7 +2,7 @@
 
 The single `Filter()` handler is directed to the appropriate filtering algorithm via the provided `FilterConfig`. We provide a summary below, as well as an exhaustive list of classes.
 
-Filter configs, including localization and resampling options, are frozen dataclasses.
+Built-in filter configs and their localization and resampling options are frozen dataclasses.
 Create an updated config with `dataclasses.replace` instead of assigning to its fields:
 
 ```python
@@ -38,6 +38,31 @@ The marginal likelihood always contributes to inference. To also return it as a 
 | `ContinuousTimeUKFConfig`  | Continuous-discrete | Nonlinear SDE; derivative-free; Gaussian observations (approximate). Generally more accurate, but slower than `ContinuousTimeEKFConfig`. |
 | `ContinuousTimeEnKFConfig` | Continuous-discrete | High-dimensional or expensive models with lower-dimensional structure and Gaussian observations (approximate). Performs reasonably as a default. *(default)* |
 | `ContinuousTimeDPFConfig`  | Continuous-discrete | Applicable for arbitrary state-space models, but quite expensive and noisy estimates (asymptotically exact in the limit of infinite particles, approximate in practice). |
+
+## Custom filters
+
+Dynestyx also supports building custom filters, which are structured equinox modules. We provide two different types of custom filter interface; the first corresponds to the "predict/update" (or forecast/analysis) model of filtering, while the second corresponds to the "prepare/combine" model used by cuthbert. 
+
+### Predict and update
+
+The predict/update split of a filter starts with with some belief $q(x_k)$, predicts $q(x_{k+1}^-)$ (i.e., the distribution of $x_{k+1}$ _before_ the observation $y_k$), and then updates based on the observation $y_k$ to yield $q(x_{k+1})$. A `PredictUpdateFilterConfig` uses callbacks `initialize` to initialize the filter, then `predict` and `update` for these two steps. In more specificity:
+
+1. `initialize(self, model, inputs, *, key)` returns the prior $q_0^-(x)=p(x_1=x)$ at the first observation time, with cumulative log likelihood initialized to zero. Dynestyx passes this prior directly to `update` for the first observation.
+2. `predict(self, model, filtered, inputs, *, key)` propagates the previous filtered belief through the model transition. For $k>0$, return a representation or approximation of $q_k^-(x)=\int p(x_k=x\mid x_{k-1}=z,u_{k-1})\,q_{k-1}(z)\,dz$. The interval endpoints are `inputs.time_prev` and `inputs.time`, and its control is `inputs.u_prev`.
+3. `update(self, model, prior, inputs, *, key)` conditions the predictive belief on `inputs.y`. With observation likelihood $g_k(x)=p(y_k\mid x_k=x,u_k)$, the predictive probability or density of the observation is $Z_k=\int g_k(x)\,q_k^-(x)\,dx$. Return a filtered state representing $q_k(x)=g_k(x)\,q_k^-(x)/Z_k$ and carry forward the cumulative log likelihood $\ell_k=\ell_{k-1}+\log Z_k$. Approximate filters use their own approximations to these integrals.
+
+### Prepare and combine
+
+Some other libraries (namely, cuthbert) prefer a different filter protocol, which we call `PrepareCombineFilterConfig`. This filter config has the benefit of compatibility with parallel filters. Initialization returns a state $s_0$ encoding the initial prior and $\ell_0=0$. At observation $k$, `filter_prepare` builds something of a "dummy state" $e_k$ using only the current step inputs and its key. For example, $e_k$ can hold the observation and the parameters needed to evaluate the transition and observation likelihood. The `filter_combine` operation then computes the filtered state, which should at the minimum encode $q(x_k)$ and the current marginal likelihood. Use `inputs.is_first_step` to assimilate $y_1$ directly into the initial prior.
+
+For parallel filtering, each prepared element must also be a valid operand for combining adjacent observation blocks. Combining a block for $i$ through $j$ with one for $j+1$ through $k$ must summarize the block for $i$ through $k$, with $(a\otimes b)\otimes c=a\otimes(b\otimes c)$. A prefix $s_0\otimes e_1\otimes\cdots\otimes e_k$ then gives the same filtered state regardless of grouping. Declare `associative = True` on the config subclass (or return an associative filter from an overridden builder) and pass `parallel=True` when constructing the config to use this execution mode. We recommend reading the corresponding cuthbert code for parallel filters for a more thorough understanding.
+
+### Gathering outputs
+
+We allow considerable flexibility in the states internal to a filter; to normalize these internal implementation details, you must also specify `gather_outputs` to return a `FilterOutput`. 
+For a predict/update filter, one must specify `gather_outputs(self, prior, filtered)`, and for a prepare/combine filter, `gather_outputs(self, filtered)`. The last $\ell_k$ becomes the value of `result.marginal_loglik` used in inference. For better evaluation tools, one may also specify `predicted_observations` describe $p(y_k\mid y_{1:k-1})$. A fixed dictionary of diagnostic arrays becomes `result.extra_outputs`, with leading plate dimensions followed by observation time.
+
+[Build a custom filter with Dynestyx](../../../deep_dives/custom_gauss_hermite_filter.ipynb)
 
 ## EnKF localization
 

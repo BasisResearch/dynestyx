@@ -34,8 +34,11 @@ from dynestyx.configs.filters import (
     ModifyPredictedObservationCovariance,
     PFConfig,
     PFResamplingConfig,
+    PredictUpdateFilterConfig,
+    PrepareCombineFilterConfig,
     TaperCovarianceFn,
     UKFConfig,
+    _FilterConfig,
 )
 from dynestyx.handlers import (
     HandlesSelf,
@@ -52,6 +55,11 @@ from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
 )
+from dynestyx.inference.filter_interface import (
+    compute_custom_filter,
+    map_outputs_to_dists,
+)
+from dynestyx.inference.filter_types import FilterOutputs, PredictedObservationOutputs
 from dynestyx.inference.hmm_filters import _filter_hmm, compute_hmm_filter
 from dynestyx.inference.integrations.cd_dynamax.continuous import (
     ContinuousTimeFilterConfig,
@@ -71,7 +79,6 @@ from dynestyx.inference.integrations.cuthbert.discrete import (
     run_discrete_filter as run_cuthbert_discrete,
 )
 from dynestyx.inference.observation_predictions import (
-    PredictedObservationOutputs,
     add_observation_prediction_sites,
     extract_filter_predictions,
 )
@@ -265,12 +272,12 @@ class Filter(BaseLogFactorAdder):
             is continuous-time or discrete-time.
     """
 
-    filter_config: BaseFilterConfig | None = None
+    filter_config: _FilterConfig | None = None
     marginal_loglik: Real[Array, "*plate"] | None = dataclasses.field(
         default=None, repr=False, init=False
     )
     filtered_states: object = dataclasses.field(default=None, repr=False, init=False)
-    _filter_config_used: BaseFilterConfig | None = dataclasses.field(
+    _filter_config_used: _FilterConfig | None = dataclasses.field(
         default=None, repr=False, init=False
     )
     predicted_observations: PredictedObservationOutputs | None = dataclasses.field(
@@ -314,7 +321,7 @@ class Filter(BaseLogFactorAdder):
             if self.filter_config is not None
             else _default_filter_config(dynamics)
         )
-        if isinstance(config, BaseFilterConfig):
+        if isinstance(config, _FilterConfig):
             obs_values = _validate_missing_observation_support(
                 config,
                 obs_values=obs_values,
@@ -363,6 +370,11 @@ class Filter(BaseLogFactorAdder):
             if ctrl_values is not None:
                 ctrl_values = _ensure_trailing_event_axis(ctrl_values)
 
+        if isinstance(config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)):
+            outputs = compute_custom_filter(
+                dynamics, config, obs_times, obs_values, ctrl_times, ctrl_values, key
+            )
+            return self._finish_custom(config, outputs, ())
         if dynamics.continuous_time:
             if not isinstance(config, ContinuousTimeConfigs):
                 valid = [c.__name__ for c in ContinuousTimeConfigs]
@@ -433,6 +445,18 @@ class Filter(BaseLogFactorAdder):
 
         return filtered_dists
 
+    def _finish_custom(
+        self,
+        config: _FilterConfig,
+        outputs: FilterOutputs,
+        plate_shapes: tuple[int, ...],
+    ) -> list[numpyro.distributions.Distribution]:
+        self.marginal_loglik = outputs.log_normalizing_constant[..., -1]
+        self.filtered_states = outputs
+        self.predicted_observations = outputs.predicted_observations
+        self._filter_config_used = config
+        return map_outputs_to_dists(outputs, plate_shapes)
+
     def _build_infer_result(
         self,
         times: Real[Array, "*time_plate time"] | None,
@@ -457,7 +481,9 @@ class Filter(BaseLogFactorAdder):
                     cast(jax.Array, states),
                     cast(HMMConfig, config),
                 )
-            elif _is_batched:
+            elif _is_batched and not isinstance(
+                config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)
+            ):
                 # TODO: support per-field recording for batched (plate) states
                 register_likelihood_sites(
                     site_name, marginal_loglik, record=config.record_marginal_loglik
@@ -473,7 +499,12 @@ class Filter(BaseLogFactorAdder):
         return ConditionedResult(
             marginal_loglik=marginal_loglik,
             times=times,
-            states=states,
+            states=states.states
+            if isinstance(states, FilterOutputs) and states.states is not None
+            else states,
+            extra_outputs=(states.extra_outputs or {})
+            if isinstance(states, FilterOutputs)
+            else {},
             dists=filtered_dists,
             predicted_observations=predictions,
             _register_numpyro_sites=_register,
@@ -483,7 +514,7 @@ class Filter(BaseLogFactorAdder):
         self,
         name: str,
         dynamics: DynamicalModel,
-        config: BaseFilterConfig,
+        config: _FilterConfig,
         *,
         key: PRNGKeyArray | None,
         plate_shapes: tuple[int, ...],
@@ -512,7 +543,13 @@ class Filter(BaseLogFactorAdder):
         # Determine the compute function (dispatch before vmap).
         output_kind: str
         uses_preprocessed_obs = False
-        if dynamics.continuous_time:
+        if isinstance(config, (PredictUpdateFilterConfig, PrepareCombineFilterConfig)):
+            output_kind = "custom"
+
+            def _compute_output(dyn, ot, ov, ovf, om, ct, cv, k):
+                return compute_custom_filter(dyn, config, ot, ov, ct, cv, k)
+
+        elif dynamics.continuous_time:
             if not isinstance(config, ContinuousTimeConfigs):
                 valid = [c.__name__ for c in ContinuousTimeConfigs]
                 raise ValueError(
@@ -700,6 +737,8 @@ class Filter(BaseLogFactorAdder):
                 keys,
             )
 
+        if output_kind == "custom":
+            return self._finish_custom(config, outputs, plate_shapes)
         if output_kind in {"continuous", "cd_dynamax_discrete"}:
             marginal_logliks = outputs.marginal_loglik
             states = outputs
