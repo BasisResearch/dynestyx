@@ -19,6 +19,14 @@ Welcome to the `dynestyx` examples page
 
     Particle MCMC for epidemiology, adapted from the MFIIDD online course’s Julia example.
 
+-   ![Smoothed infections and 95% intervals above the transmission probability posterior and two MCMC traces](assets/gallery/reed_frost_pmcmc.png)
+
+    **[Adaptive particle MCMC for a Reed–Frost outbreak](tutorials/state_space_models/reed_frost_pmcmc.ipynb)**
+
+    Estimate transmission probability from noisy synthetic case reports and reconstruct hidden infections with particle smoothing.
+
+    <!-- Thumbnail sources: cells bd434447 and 7456556b, output 0 in each. Stacked the saved smoothing and posterior figures. -->
+
 -   ![Latent trajectory above observed Poisson counts and their expected rate](assets/gallery/sde_non_gaussian_observations.png)
 
     **[SDEs with non-Gaussian observations](tutorials/sde_non_gaussian_observations.ipynb)**
