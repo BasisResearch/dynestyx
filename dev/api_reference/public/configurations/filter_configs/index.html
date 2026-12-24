@@ -1830,6 +1830,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../../deep_dives/custom_gauss_hermite_filter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build a custom filter with Dynestyx
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../../deep_dives/l63_speedup_dirac_vs_enkf/" class="md-nav__link">
         
   
@@ -2263,10 +2291,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_16" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_17" >
         
           
-          <label class="md-nav__link" for="__nav_3_4_16" id="__nav_3_4_16_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_4_17" id="__nav_3_4_17_label" tabindex="0">
             
   
   
@@ -2284,8 +2312,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_16_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_4_16">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4_17">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2700,6 +2728,56 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custom-filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom filters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom filters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#predict-and-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Predict and update
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prepare-and-combine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare and combine
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gathering-outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gathering outputs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -6183,7 +6261,7 @@
 
 <h1 id="filter-configurations">Filter Configurations<a class="headerlink" href="#filter-configurations" title="Permanent link">&para;</a></h1>
 <p>The single <code>Filter()</code> handler is directed to the appropriate filtering algorithm via the provided <code>FilterConfig</code>. We provide a summary below, as well as an exhaustive list of classes.</p>
-<p>Filter configs, including localization and resampling options, are frozen dataclasses.
+<p>Built-in filter configs and their localization and resampling options are frozen dataclasses.
 Create an updated config with <code>dataclasses.replace</code> instead of assigning to its fields:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 
@@ -6264,6 +6342,22 @@ Nested objects such as <code>extra_filter_kwargs</code> dictionaries are not rec
 </tr>
 </tbody>
 </table>
+<h2 id="custom-filters">Custom filters<a class="headerlink" href="#custom-filters" title="Permanent link">&para;</a></h2>
+<p>Dynestyx also supports building custom filters, which are structured equinox modules. We provide two different types of custom filter interface; the first corresponds to the "predict/update" (or forecast/analysis) model of filtering, while the second corresponds to the "prepare/combine" model used by cuthbert. </p>
+<h3 id="predict-and-update">Predict and update<a class="headerlink" href="#predict-and-update" title="Permanent link">&para;</a></h3>
+<p>The predict/update split of a filter starts with with some belief <span class="arithmatex">\(q(x_k)\)</span>, predicts <span class="arithmatex">\(q(x_{k+1}^-)\)</span> (i.e., the distribution of <span class="arithmatex">\(x_{k+1}\)</span> <em>before</em> the observation <span class="arithmatex">\(y_k\)</span>), and then updates based on the observation <span class="arithmatex">\(y_k\)</span> to yield <span class="arithmatex">\(q(x_{k+1})\)</span>. A <code>PredictUpdateFilterConfig</code> uses callbacks <code>initialize</code> to initialize the filter, then <code>predict</code> and <code>update</code> for these two steps. In more specificity:</p>
+<ol>
+<li><code>initialize(self, model, inputs, *, key)</code> returns the prior <span class="arithmatex">\(q_0^-(x)=p(x_1=x)\)</span> at the first observation time, with cumulative log likelihood initialized to zero. Dynestyx passes this prior directly to <code>update</code> for the first observation.</li>
+<li><code>predict(self, model, filtered, inputs, *, key)</code> propagates the previous filtered belief through the model transition. For <span class="arithmatex">\(k&gt;0\)</span>, return a representation or approximation of <span class="arithmatex">\(q_k^-(x)=\int p(x_k=x\mid x_{k-1}=z,u_{k-1})\,q_{k-1}(z)\,dz\)</span>. The interval endpoints are <code>inputs.time_prev</code> and <code>inputs.time</code>, and its control is <code>inputs.u_prev</code>.</li>
+<li><code>update(self, model, prior, inputs, *, key)</code> conditions the predictive belief on <code>inputs.y</code>. With observation likelihood <span class="arithmatex">\(g_k(x)=p(y_k\mid x_k=x,u_k)\)</span>, the predictive probability or density of the observation is <span class="arithmatex">\(Z_k=\int g_k(x)\,q_k^-(x)\,dx\)</span>. Return a filtered state representing <span class="arithmatex">\(q_k(x)=g_k(x)\,q_k^-(x)/Z_k\)</span> and carry forward the cumulative log likelihood <span class="arithmatex">\(\ell_k=\ell_{k-1}+\log Z_k\)</span>. Approximate filters use their own approximations to these integrals.</li>
+</ol>
+<h3 id="prepare-and-combine">Prepare and combine<a class="headerlink" href="#prepare-and-combine" title="Permanent link">&para;</a></h3>
+<p>Some other libraries (namely, cuthbert) prefer a different filter protocol, which we call <code>PrepareCombineFilterConfig</code>. This filter config has the benefit of compatibility with parallel filters. Initialization returns a state <span class="arithmatex">\(s_0\)</span> encoding the initial prior and <span class="arithmatex">\(\ell_0=0\)</span>. At observation <span class="arithmatex">\(k\)</span>, <code>filter_prepare</code> builds something of a "dummy state" <span class="arithmatex">\(e_k\)</span> using only the current step inputs and its key. For example, <span class="arithmatex">\(e_k\)</span> can hold the observation and the parameters needed to evaluate the transition and observation likelihood. The <code>filter_combine</code> operation then computes the filtered state, which should at the minimum encode <span class="arithmatex">\(q(x_k)\)</span> and the current marginal likelihood. Use <code>inputs.is_first_step</code> to assimilate <span class="arithmatex">\(y_1\)</span> directly into the initial prior.</p>
+<p>For parallel filtering, each prepared element must also be a valid operand for combining adjacent observation blocks. Combining a block for <span class="arithmatex">\(i\)</span> through <span class="arithmatex">\(j\)</span> with one for <span class="arithmatex">\(j+1\)</span> through <span class="arithmatex">\(k\)</span> must summarize the block for <span class="arithmatex">\(i\)</span> through <span class="arithmatex">\(k\)</span>, with <span class="arithmatex">\((a\otimes b)\otimes c=a\otimes(b\otimes c)\)</span>. A prefix <span class="arithmatex">\(s_0\otimes e_1\otimes\cdots\otimes e_k\)</span> then gives the same filtered state regardless of grouping. Declare <code>associative = True</code> on the config subclass (or return an associative filter from an overridden builder) and pass <code>parallel=True</code> when constructing the config to use this execution mode. We recommend reading the corresponding cuthbert code for parallel filters for a more thorough understanding.</p>
+<h3 id="gathering-outputs">Gathering outputs<a class="headerlink" href="#gathering-outputs" title="Permanent link">&para;</a></h3>
+<p>We allow considerable flexibility in the states internal to a filter; to normalize these internal implementation details, you must also specify <code>gather_outputs</code> to return a <code>FilterOutput</code>. 
+For a predict/update filter, one must specify <code>gather_outputs(self, prior, filtered)</code>, and for a prepare/combine filter, <code>gather_outputs(self, filtered)</code>. The last <span class="arithmatex">\(\ell_k\)</span> becomes the value of <code>result.marginal_loglik</code> used in inference. For better evaluation tools, one may also specify <code>predicted_observations</code> describe <span class="arithmatex">\(p(y_k\mid y_{1:k-1})\)</span>. A fixed dictionary of diagnostic arrays becomes <code>result.extra_outputs</code>, with leading plate dimensions followed by observation time.</p>
+<p><a href="../../../../deep_dives/custom_gauss_hermite_filter/">Build a custom filter with Dynestyx</a></p>
 <h2 id="enkf-localization">EnKF localization<a class="headerlink" href="#enkf-localization" title="Permanent link">&para;</a></h2>
 <p>Localization is a common technique in EnKFs, related to the issue of estimating a covariance matrix from a few samples. The (cuthbert, discrete-time) EnKF supports localization via covariance tapering via pairwise distances, or direct control over localization functions, using <code>EnKFLocalizationConfig</code> for the former and <code>EnKFLocalizationFunctions</code> for the latter. For localization in a deterministic continuous-time dynamics, combine <code>EnKFConfig</code> with an ODE-flow <code>Discretizer</code>.</p>
 <p>For a worked example with a custom differentiable taper, see <a href="../../../../deep_dives/l96_localization_hyperparameter_scoring/">Learning EnKF localization with proper scoring rules</a>. For the mathematical definitions of the taper functions and the factorization of the localized innovation covariance, see <a href="https://state-space-models.github.io/cuthbert/api_cuthbertlib/ensemble_kalman/localization/">Cuthbert's covariance localization reference</a>.</p>
@@ -6322,7 +6416,7 @@ Nested objects such as <code>extra_filter_kwargs</code> dictionaries are not rec
 <a id="dynestyx.configs.filters"></a>
     <div class="doc doc-contents first">
 
-        <p>Filter configuration dataclasses. Shared by dispatchers and integration backends.</p>
+        <p>Filter configurations shared by dispatchers and integration backends.</p>
 
 
 
@@ -6384,7 +6478,7 @@ Nested objects such as <code>extra_filter_kwargs</code> dictionaries are not rec
 
 
 
-        <p>Shared configuration options inherited by all filter configs.</p>
+        <p>Shared configuration options for dataclass-based filter configs.</p>
 <p>You do not instantiate this class directly; use one of the concrete
 subclasses (e.g. <code>KFConfig</code>, <code>PFConfig</code>).</p>
 <p>Config fields are immutable after construction. Use <code>dataclasses.replace</code>
@@ -8020,7 +8114,7 @@ inverse problems, where other particle methods like particle filters often strug
 <a id="dynestyx.configs.filters"></a>
     <div class="doc doc-contents first">
 
-        <p>Filter configuration dataclasses. Shared by dispatchers and integration backends.</p>
+        <p>Filter configurations shared by dispatchers and integration backends.</p>
 
 
 
@@ -8737,7 +8831,7 @@ log likelihood. Defaults to <code>0.05</code>. <code>None</code> disables inflat
 <a id="dynestyx.configs.filters"></a>
     <div class="doc doc-contents first">
 
-        <p>Filter configuration dataclasses. Shared by dispatchers and integration backends.</p>
+        <p>Filter configurations shared by dispatchers and integration backends.</p>
 
 
 

@@ -1830,6 +1830,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../../deep_dives/custom_gauss_hermite_filter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build a custom filter with Dynestyx
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../../deep_dives/l63_speedup_dirac_vs_enkf/" class="md-nav__link">
         
   
@@ -2263,10 +2291,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_16" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_17" >
         
           
-          <label class="md-nav__link" for="__nav_3_4_16" id="__nav_3_4_16_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_4_17" id="__nav_3_4_17_label" tabindex="0">
             
   
   
@@ -2284,8 +2312,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_16_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_4_16">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4_17">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5028,10 +5056,143 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PredictUpdateFilterConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PredictUpdateFilterConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PredictUpdateFilterConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.gather_outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gather_outputs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.initialize" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        initialize
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.predict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        predict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        update
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PrepareCombineFilterConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PrepareCombineFilterConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PrepareCombineFilterConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.filter_combine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        filter_combine
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.filter_prepare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        filter_prepare
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.gather_outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gather_outputs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.init_prepare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        init_prepare
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dynestyx.configs.filters.UKFConfig" class="md-nav__link">
     <span class="md-ellipsis">
       
         UKFConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dynestyx.configs.filters._CustomFilterConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        _CustomFilterConfig
       
     </span>
   </a>
@@ -6172,7 +6333,7 @@
 <a id="dynestyx.configs.filters"></a>
     <div class="doc doc-contents first">
 
-        <p>Filter configuration dataclasses. Shared by dispatchers and integration backends.</p>
+        <p>Filter configurations shared by dispatchers and integration backends.</p>
 
 
 
@@ -6214,7 +6375,7 @@
 
 
 
-        <p>Shared configuration options inherited by all filter configs.</p>
+        <p>Shared configuration options for dataclass-based filter configs.</p>
 <p>You do not instantiate this class directly; use one of the concrete
 subclasses (e.g. <code>KFConfig</code>, <code>PFConfig</code>).</p>
 <p>Config fields are immutable after construction. Use <code>dataclasses.replace</code>
@@ -8646,6 +8807,410 @@ This is accomplished directly through automatic differentiation. For non-bootstr
 
 
 
+<h2 id="dynestyx.configs.filters.PredictUpdateFilterConfig" class="doc doc-heading">
+            <code>PredictUpdateFilterConfig</code>
+
+
+<a href="#dynestyx.configs.filters.PredictUpdateFilterConfig" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-internal" title="_CustomFilterConfig (dynestyx.configs.filters._CustomFilterConfig)" href="#dynestyx.configs.filters._CustomFilterConfig">_CustomFilterConfig</a></code></p>
+
+
+
+        <p>Build a filter with separate prediction and update steps.</p>
+<p>Start with a belief <span class="arithmatex">\(q_{k-1}\)</span> about the previous state. <code>predict</code> uses the
+transition model to forecast <span class="arithmatex">\(q_k^-\)</span>, the belief about <span class="arithmatex">\(x_k\)</span> before seeing
+<span class="arithmatex">\(y_k\)</span>. Then <code>update</code> uses <span class="arithmatex">\(y_k\)</span> to give the filtered belief <span class="arithmatex">\(q_k\)</span>.</p>
+<div class="arithmatex">\[
+q_k^-(x)=\int p(x\mid z,u_{k-1})q_{k-1}(z)\,dz,\qquad
+q_k(x)=\frac{p(y_k\mid x,u_k)q_k^-(x)}{Z_k},
+\]</div>
+<p>where <span class="arithmatex">\(Z_k=\int p(y_k\mid x,u_k)q_k^-(x)\,dx\)</span> is the likelihood of the new
+observation given the earlier ones. At the first observation, Dynestyx
+passes the prior from <code>initialize</code> straight to <code>update</code>. The callbacks can
+represent beliefs however is convenient for the filter. Use
+<code>gather_outputs(prior, filtered)</code> to return the accumulated log likelihood
+and the quantities you want to keep in <code>FilterOutputs</code>.</p>
+
+
+<p><span class="doc-section-title">Examples:</span></p>
+    <p>In a Kalman filter, the belief is a Gaussian, so the callbacks carry a
+mean and covariance along with the accumulated log likelihood. This
+example uses <span class="arithmatex">\(x_k=A x_{k-1}+w_k\)</span> and <span class="arithmatex">\(y_k=H x_k+v_k\)</span>, with noise
+covariances <span class="arithmatex">\(Q\)</span> and <span class="arithmatex">\(R\)</span>.</p>
+    <div class="codehilite"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">numpyro.distributions</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultivariateNormal</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">dynestyx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dsx</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dynestyx.configs</span><span class="w"> </span><span class="kn">import</span> <span class="n">KFConfig</span><span class="p">,</span> <span class="n">PredictUpdateFilterConfig</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dynestyx.inference.filter_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">FilterOutputs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">KalmanFilter</span><span class="p">(</span><span class="n">PredictUpdateFilterConfig</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">initial</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">initial_condition</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">initial</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">initial</span><span class="o">.</span><span class="n">covariance_matrix</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(())</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">filtered</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">mean</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">loglik</span> <span class="o">=</span> <span class="n">filtered</span>
+<span class="gp">... </span>        <span class="n">A</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">Q</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">state_evolution</span><span class="o">.</span><span class="n">params_at</span><span class="p">(</span>
+<span class="gp">... </span>            <span class="n">inputs</span><span class="o">.</span><span class="n">time_prev</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">time</span>
+<span class="gp">... </span>        <span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">A</span> <span class="o">@</span> <span class="n">mean</span><span class="p">,</span> <span class="n">A</span> <span class="o">@</span> <span class="n">cov</span> <span class="o">@</span> <span class="n">A</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">Q</span><span class="p">,</span> <span class="n">loglik</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">prior</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">mean</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">loglik</span> <span class="o">=</span> <span class="n">prior</span>
+<span class="gp">... </span>        <span class="n">obs</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">observation_model</span><span class="o">.</span><span class="n">params_at</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">time</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">H</span><span class="p">,</span> <span class="n">R</span> <span class="o">=</span> <span class="n">obs</span><span class="o">.</span><span class="n">H</span><span class="p">,</span> <span class="n">obs</span><span class="o">.</span><span class="n">R</span>
+<span class="gp">... </span>        <span class="n">obs_mean</span> <span class="o">=</span> <span class="n">H</span> <span class="o">@</span> <span class="n">mean</span>
+<span class="gp">... </span>        <span class="n">innovation_cov</span> <span class="o">=</span> <span class="n">H</span> <span class="o">@</span> <span class="n">cov</span> <span class="o">@</span> <span class="n">H</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">R</span>
+<span class="gp">... </span>        <span class="n">gain</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">innovation_cov</span><span class="p">,</span> <span class="n">H</span> <span class="o">@</span> <span class="n">cov</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+<span class="gp">... </span>        <span class="n">mean</span> <span class="o">=</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">gain</span> <span class="o">@</span> <span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">y</span> <span class="o">-</span> <span class="n">obs_mean</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">loglik</span> <span class="o">+=</span> <span class="n">MultivariateNormal</span><span class="p">(</span><span class="n">obs_mean</span><span class="p">,</span> <span class="n">innovation_cov</span><span class="p">)</span><span class="o">.</span><span class="n">log_prob</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">y</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">mean</span><span class="p">,</span> <span class="n">cov</span> <span class="o">-</span> <span class="n">gain</span> <span class="o">@</span> <span class="n">H</span> <span class="o">@</span> <span class="n">cov</span><span class="p">,</span> <span class="n">loglik</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">gather_outputs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prior</span><span class="p">,</span> <span class="n">filtered</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">mean</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">loglik</span> <span class="o">=</span> <span class="n">filtered</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">FilterOutputs</span><span class="p">(</span><span class="n">loglik</span><span class="p">,</span> <span class="n">mean</span><span class="p">,</span> <span class="n">cov</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">dsx</span><span class="o">.</span><span class="n">LTI_discrete</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">A</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]]),</span>
+<span class="gp">... </span>    <span class="n">Q</span><span class="o">=</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">H</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]]),</span>
+<span class="gp">... </span>    <span class="n">R</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.3</span><span class="p">]]),</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">obs_times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">3.0</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">obs_values</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.8</span><span class="p">],</span> <span class="p">[</span><span class="o">-</span><span class="mf">0.3</span><span class="p">]]),</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">KalmanFilter</span><span class="p">()):</span>
+<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">dsx</span><span class="o">.</span><span class="n">condition</span><span class="p">(</span><span class="s2">"obs"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="s2">"cuthbert"</span><span class="p">,</span> <span class="n">associative</span><span class="o">=</span><span class="kc">False</span><span class="p">)):</span>
+<span class="gp">... </span>    <span class="n">reference</span> <span class="o">=</span> <span class="n">dsx</span><span class="o">.</span><span class="n">condition</span><span class="p">(</span><span class="s2">"obs"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">result</span><span class="o">.</span><span class="n">log_normalizing_constant</span><span class="p">,</span> <span class="n">reference</span><span class="o">.</span><span class="n">log_normalizing_constant</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">actual</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">dists</span><span class="p">,</span> <span class="n">reference</span><span class="o">.</span><span class="n">dists</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span><span class="n">actual</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">expected</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span>
+<span class="gp">... </span>        <span class="n">actual</span><span class="o">.</span><span class="n">covariance_matrix</span><span class="p">,</span> <span class="n">expected</span><span class="o">.</span><span class="n">covariance_matrix</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span>
+<span class="gp">... </span>    <span class="p">)</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PredictUpdateFilterConfig.gather_outputs" class="doc doc-heading">
+            <code class=" language-python"><span class="n">gather_outputs</span><span class="p">(</span><span class="n">prior</span><span class="p">:</span> <span class="n">Prior</span><span class="p">,</span> <span class="n">filtered</span><span class="p">:</span> <span class="n">Filtered</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FilterOutputs</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-abstractmethod"><code>abstractmethod</code></small>
+  </span>
+
+<a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.gather_outputs" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Select the evidence, belief, and diagnostics to retain for this observation.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PredictUpdateFilterConfig.initialize" class="doc doc-heading">
+            <code class=" language-python"><span class="n">initialize</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">DynamicalModel</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">FilterInputs</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">PRNGKeyArray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Prior</span></code>
+
+<a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.initialize" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the prior at the first observation time.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PredictUpdateFilterConfig.predict" class="doc doc-heading">
+            <code class=" language-python"><span class="n">predict</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">DynamicalModel</span><span class="p">,</span> <span class="n">filtered</span><span class="p">:</span> <span class="n">Filtered</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">FilterInputs</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">PRNGKeyArray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Prior</span></code>
+
+<a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.predict" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Propagate the last filtered belief to the current observation time.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PredictUpdateFilterConfig.update" class="doc doc-heading">
+            <code class=" language-python"><span class="n">update</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">DynamicalModel</span><span class="p">,</span> <span class="n">prior</span><span class="p">:</span> <span class="n">Prior</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">FilterInputs</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">PRNGKeyArray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Filtered</span></code>
+
+<a href="#dynestyx.configs.filters.PredictUpdateFilterConfig.update" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Condition the prior on the current observation.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="dynestyx.configs.filters.PrepareCombineFilterConfig" class="doc doc-heading">
+            <code>PrepareCombineFilterConfig</code>
+
+
+<a href="#dynestyx.configs.filters.PrepareCombineFilterConfig" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-internal" title="_CustomFilterConfig (dynestyx.configs.filters._CustomFilterConfig)" href="#dynestyx.configs.filters._CustomFilterConfig">_CustomFilterConfig</a></code></p>
+
+
+
+        <p>Build a filter with cuthbert's prepare/combine protocol.</p>
+<p>We recommend looking into cuthbert documentation and code for more
+details on the prepare/combine protocol. But in brief, you can
+think of <code>filter_prepare</code> as packing up everything you know about an
+observation before you have the previous belief. It might pack up <span class="arithmatex">\(y_k\)</span>
+and the coefficients of the transition and observation models. If <span class="arithmatex">\(e_k\)</span>
+is that packet and <span class="arithmatex">\(s_k\)</span> is the state before seeing <span class="arithmatex">\(y_k\)</span>, then
+<code>filter_combine</code> computes <span class="arithmatex">\(s_{k+1}=s_k\otimes e_k\)</span>, where <span class="arithmatex">\(\otimes\)</span> denotes
+the operation that incorporates a prepared observation into the filter state.
+The new state carries the filtered belief and the log likelihood accumulated
+so far.
+<code>init_prepare</code> supplies <span class="arithmatex">\(s_0\)</span>, and <code>gather_outputs(filtered)</code> returns the
+parts of each filtered state you want to keep.</p>
+<p>A parallel filter uses the same combine operation on neighboring blocks
+of observations. Grouping those blocks differently must give the same result,
+<span class="arithmatex">\((a\otimes b)\otimes c=a\otimes(b\otimes c)\)</span>. If your combine operation has
+this property, set <code>associative = True</code> on the subclass and construct
+it with <code>parallel=True</code>. You can also override <code>build_filter(model)</code> to
+use an existing cuthbert filter.</p>
+
+
+<p><span class="doc-section-title">Examples:</span></p>
+    <p>Here's a sequential Kalman filter for a scalar state. Preparation packs
+up the coefficients and the observation. Combining them with the
+previous state gives the next Gaussian belief.</p>
+    <div class="codehilite"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">numpyro.distributions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Normal</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">dynestyx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dsx</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dynestyx.configs</span><span class="w"> </span><span class="kn">import</span> <span class="n">KFConfig</span><span class="p">,</span> <span class="n">PrepareCombineFilterConfig</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dynestyx.inference.filter_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">FilterOutputs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">ScalarKalmanFilter</span><span class="p">(</span><span class="n">PrepareCombineFilterConfig</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">init_prepare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">initial</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">initial_condition</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">initial</span><span class="o">.</span><span class="n">mean</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">initial</span><span class="o">.</span><span class="n">covariance_matrix</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(())</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">filter_prepare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">A</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">Q</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">state_evolution</span><span class="o">.</span><span class="n">params_at</span><span class="p">(</span>
+<span class="gp">... </span>            <span class="n">inputs</span><span class="o">.</span><span class="n">time_prev</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">time</span>
+<span class="gp">... </span>        <span class="p">)</span>
+<span class="gp">... </span>        <span class="n">obs</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">observation_model</span><span class="o">.</span><span class="n">params_at</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">time</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="c1"># The first observation conditions the initial prior directly.</span>
+<span class="gp">... </span>        <span class="n">a</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">is_first_step</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">A</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
+<span class="gp">... </span>        <span class="n">q</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">is_first_step</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">Q</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">a</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">obs</span><span class="o">.</span><span class="n">H</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">obs</span><span class="o">.</span><span class="n">R</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">inputs</span><span class="o">.</span><span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">filter_combine</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">previous</span><span class="p">,</span> <span class="n">prepared</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">mean</span><span class="p">,</span> <span class="n">var</span><span class="p">,</span> <span class="n">loglik</span> <span class="o">=</span> <span class="n">previous</span>
+<span class="gp">... </span>        <span class="n">a</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">prepared</span>
+<span class="gp">... </span>        <span class="n">mean</span><span class="p">,</span> <span class="n">var</span> <span class="o">=</span> <span class="n">a</span> <span class="o">*</span> <span class="n">mean</span><span class="p">,</span> <span class="n">a</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">var</span> <span class="o">+</span> <span class="n">q</span>
+<span class="gp">... </span>        <span class="n">obs_mean</span> <span class="o">=</span> <span class="n">h</span> <span class="o">*</span> <span class="n">mean</span>
+<span class="gp">... </span>        <span class="n">innovation_var</span> <span class="o">=</span> <span class="n">h</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">var</span> <span class="o">+</span> <span class="n">r</span>
+<span class="gp">... </span>        <span class="n">gain</span> <span class="o">=</span> <span class="n">var</span> <span class="o">*</span> <span class="n">h</span> <span class="o">/</span> <span class="n">innovation_var</span>
+<span class="gp">... </span>        <span class="n">loglik</span> <span class="o">+=</span> <span class="n">Normal</span><span class="p">(</span><span class="n">obs_mean</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">innovation_var</span><span class="p">))</span><span class="o">.</span><span class="n">log_prob</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">gain</span> <span class="o">*</span> <span class="p">(</span><span class="n">y</span> <span class="o">-</span> <span class="n">obs_mean</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">gain</span> <span class="o">*</span> <span class="n">h</span><span class="p">)</span> <span class="o">*</span> <span class="n">var</span><span class="p">,</span> <span class="n">loglik</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">gather_outputs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filtered</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">mean</span><span class="p">,</span> <span class="n">var</span><span class="p">,</span> <span class="n">loglik</span> <span class="o">=</span> <span class="n">filtered</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">FilterOutputs</span><span class="p">(</span><span class="n">loglik</span><span class="p">,</span> <span class="n">mean</span><span class="p">[</span><span class="kc">None</span><span class="p">],</span> <span class="n">var</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">dsx</span><span class="o">.</span><span class="n">LTI_discrete</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">A</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.8</span><span class="p">]]),</span>
+<span class="gp">... </span>    <span class="n">Q</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">]]),</span>
+<span class="gp">... </span>    <span class="n">H</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">1.2</span><span class="p">]]),</span>
+<span class="gp">... </span>    <span class="n">R</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.3</span><span class="p">]]),</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">obs_times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">3.0</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">obs_values</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.8</span><span class="p">],</span> <span class="p">[</span><span class="o">-</span><span class="mf">0.3</span><span class="p">]]),</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">ScalarKalmanFilter</span><span class="p">()):</span>
+<span class="gp">... </span>    <span class="n">result</span> <span class="o">=</span> <span class="n">dsx</span><span class="o">.</span><span class="n">condition</span><span class="p">(</span><span class="s2">"obs"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">dsx</span><span class="o">.</span><span class="n">Filter</span><span class="p">(</span><span class="n">KFConfig</span><span class="p">(</span><span class="n">filter_source</span><span class="o">=</span><span class="s2">"cuthbert"</span><span class="p">,</span> <span class="n">associative</span><span class="o">=</span><span class="kc">False</span><span class="p">)):</span>
+<span class="gp">... </span>    <span class="n">reference</span> <span class="o">=</span> <span class="n">dsx</span><span class="o">.</span><span class="n">condition</span><span class="p">(</span><span class="s2">"obs"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">result</span><span class="o">.</span><span class="n">log_normalizing_constant</span><span class="p">,</span> <span class="n">reference</span><span class="o">.</span><span class="n">log_normalizing_constant</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">actual</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">dists</span><span class="p">,</span> <span class="n">reference</span><span class="o">.</span><span class="n">dists</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span><span class="n">actual</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">expected</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span>
+<span class="gp">... </span>        <span class="n">actual</span><span class="o">.</span><span class="n">covariance_matrix</span><span class="p">,</span> <span class="n">expected</span><span class="o">.</span><span class="n">covariance_matrix</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span>
+<span class="gp">... </span>    <span class="p">)</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PrepareCombineFilterConfig.filter_combine" class="doc doc-heading">
+            <code class=" language-python"><span class="n">filter_combine</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">DynamicalModel</span><span class="p">,</span> <span class="n">previous</span><span class="p">:</span> <span class="n">Filtered</span><span class="p">,</span> <span class="n">prepared</span><span class="p">:</span> <span class="n">Prepared</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Filtered</span></code>
+
+<a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.filter_combine" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Combine the previous state and the prepared observation.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PrepareCombineFilterConfig.filter_prepare" class="doc doc-heading">
+            <code class=" language-python"><span class="n">filter_prepare</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">DynamicalModel</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">FilterInputs</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">PRNGKeyArray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Prepared</span></code>
+
+<a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.filter_prepare" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Prepare this observation independently of the previous state.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PrepareCombineFilterConfig.gather_outputs" class="doc doc-heading">
+            <code class=" language-python"><span class="n">gather_outputs</span><span class="p">(</span><span class="n">filtered</span><span class="p">:</span> <span class="n">Filtered</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FilterOutputs</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-abstractmethod"><code>abstractmethod</code></small>
+  </span>
+
+<a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.gather_outputs" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Select the evidence, belief, and diagnostics to retain for this observation.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="dynestyx.configs.filters.PrepareCombineFilterConfig.init_prepare" class="doc doc-heading">
+            <code class=" language-python"><span class="n">init_prepare</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">DynamicalModel</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">PRNGKeyArray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Filtered</span></code>
+
+<a href="#dynestyx.configs.filters.PrepareCombineFilterConfig.init_prepare" class="headerlink" title="Permanent link">&para;</a></h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Prepare the initial scan state.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
 <h2 id="dynestyx.configs.filters.UKFConfig" class="doc doc-heading">
             <code>UKFConfig</code>
 
@@ -8790,12 +9355,60 @@ recover the predicted mean and covariance.</p>
 
 </div>
 
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="dynestyx.configs.filters._CustomFilterConfig" class="doc doc-heading">
+            <code>_CustomFilterConfig</code>
+
+
+<a href="#dynestyx.configs.filters._CustomFilterConfig" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="equinox.Module">Module</span></code></p>
+
+
+
+        <p>Common options for custom filter modules.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
 
 <div class="doc doc-object doc-function">
 
 
 <h2 id="dynestyx.configs.filters._config_to_record_kwargs" class="doc doc-heading">
-            <code class=" language-python"><span class="n">_config_to_record_kwargs</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">BaseFilterConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span></code>
+            <code class=" language-python"><span class="n">_config_to_record_kwargs</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">_FilterConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span></code>
 
 <a href="#dynestyx.configs.filters._config_to_record_kwargs" class="headerlink" title="Permanent link">&para;</a></h2>
 
