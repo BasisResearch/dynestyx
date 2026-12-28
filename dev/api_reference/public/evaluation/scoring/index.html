@@ -4555,6 +4555,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynestyx.evaluation.scoring.PredictiveMeanSquaredError" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PredictiveMeanSquaredError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dynestyx.evaluation.scoring.GaussianLogProbScore" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5918,7 +5929,7 @@
 
 <h1 id="scoring">Scoring<a class="headerlink" href="#scoring" title="Permanent link">&para;</a></h1>
 <p>Proper scoring rules let us evaluate predictive observation distributions with respect to data in ways beyond marginal likelihood.</p>
-<p><code>dynestyx.evaluation.scoring</code> defines the score objects themselves: <code>BaseObservationScore</code>, <code>GaussianLogProbScore</code>, <code>DawidSebastianiScore</code>, <code>ObservationWiseCRPSScore</code>, and <code>EnergyScore</code>. These scores operate on canonical one-step-ahead predictive observation distributions. Supported filters include the continuous-time CD-Dynamax Gaussian filters (<code>ContinuousTimeKFConfig</code>, <code>ContinuousTimeEKFConfig</code>, <code>ContinuousTimeUKFConfig</code>, and <code>ContinuousTimeEnKFConfig</code>) and the discrete-time Cuthbert ensemble Kalman filter (<code>EnKFConfig</code>). A continuous-time deterministic model can use the latter by nesting an ODE-flow <code>Discretizer</code> inside <code>Filter</code>.</p>
+<p><code>dynestyx.evaluation.scoring</code> defines the score objects themselves: <code>BaseObservationScore</code>, <code>PredictiveMeanSquaredError</code>, <code>GaussianLogProbScore</code>, <code>DawidSebastianiScore</code>, <code>ObservationWiseCRPSScore</code>, and <code>EnergyScore</code>. These scores operate on canonical one-step-ahead predictive observation distributions. Supported filters include the continuous-time CD-Dynamax Gaussian filters (<code>ContinuousTimeKFConfig</code>, <code>ContinuousTimeEKFConfig</code>, <code>ContinuousTimeUKFConfig</code>, and <code>ContinuousTimeEnKFConfig</code>) and the discrete-time Cuthbert ensemble Kalman filter (<code>EnKFConfig</code>). A continuous-time deterministic model can use the latter by nesting an ODE-flow <code>Discretizer</code> inside <code>Filter</code>.</p>
 <p>For the Cuthbert EnKF, keep <code>include_predicted_observations=True</code> (the default). With <code>dsx.configs.ObservationScoringConfig(sample_source="auto")</code>, moment-based rules use the predictive observation mean and covariance, while ensemble-based rules use the projected forecast ensemble with observation noise added reproducibly from <code>sample_seed</code>. See <a href="../../../../deep_dives/observation_scoring_with_cuthbert_enkf/">Observation scoring with a Cuthbert EnKF</a> for a complete example. <code>ObservationScoringConfig</code> is documented on the companion <a href="../../configurations/scoring_configs/">Scoring Configs</a> page.</p>
 
 
@@ -5974,6 +5985,65 @@
         <p>Base class for predictive-observation scoring rules.</p>
 <p>Subclasses define a per-time score array. <code>site_name</code> is available for
 integrations that want to record score arrays into named trace sites.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="dynestyx.evaluation.scoring.PredictiveMeanSquaredError" class="doc doc-heading">
+            <code>PredictiveMeanSquaredError</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#dynestyx.evaluation.scoring.PredictiveMeanSquaredError" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-internal" title="BaseObservationScore
+
+
+  
+      dataclass
+   (dynestyx.evaluation.scoring.BaseObservationScore)" href="../../../developer/evaluation/scoring/#dynestyx.evaluation.scoring.BaseObservationScore">BaseObservationScore</a></code></p>
+
+
+
+        <p>Score the one-step-ahead predictive observation mean. Lower is better.</p>
+<p>Average squared errors over observation components at each time step,
+returning one score per plate member and time with shape <code>(*plate, time, 1)</code>.</p>
 
 
 

@@ -5766,6 +5766,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynestyx.evaluation.scoring.PredictiveMeanSquaredError" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PredictiveMeanSquaredError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dynestyx.evaluation.scoring.GaussianLogProbScore" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5918,7 +5929,7 @@
 
 <h1 id="scoring">Scoring<a class="headerlink" href="#scoring" title="Permanent link">&para;</a></h1>
 <p>Proper scoring rules let us evaluate predictive observation distributions w.r.t. data in ways beyond marginal likelihood.</p>
-<p><code>dynestyx.evaluation.scoring</code> defines the score objects themselves: <code>BaseObservationScore</code>, <code>GaussianLogProbScore</code>, <code>DawidSebastianiScore</code>, <code>ObservationWiseCRPSScore</code>, and <code>EnergyScore</code>. These scores consume canonical one-step-ahead predictive observation distributions produced by supported filters: the continuous-time CD-Dynamax Gaussian filters (<code>ContinuousTimeKFConfig</code>, <code>ContinuousTimeEKFConfig</code>, <code>ContinuousTimeUKFConfig</code>, and <code>ContinuousTimeEnKFConfig</code>) and the discrete-time Cuthbert <code>EnKFConfig</code>.</p>
+<p><code>dynestyx.evaluation.scoring</code> defines the score objects themselves: <code>BaseObservationScore</code>, <code>PredictiveMeanSquaredError</code>, <code>GaussianLogProbScore</code>, <code>DawidSebastianiScore</code>, <code>ObservationWiseCRPSScore</code>, and <code>EnergyScore</code>. These scores consume canonical one-step-ahead predictive observation distributions produced by supported filters: the continuous-time CD-Dynamax Gaussian filters (<code>ContinuousTimeKFConfig</code>, <code>ContinuousTimeEKFConfig</code>, <code>ContinuousTimeUKFConfig</code>, and <code>ContinuousTimeEnKFConfig</code>) and the discrete-time Cuthbert <code>EnKFConfig</code>.</p>
 <p>For the Cuthbert EnKF, prediction collection retains the incoming forecast ensemble, removes Cuthbert's leading dummy state, and projects each time-aligned state ensemble through the observation mean function. The resulting <code>PredictedObservationOutputs</code> carries the projected ensemble, its mean and sample covariance, the observation-noise covariance, and the total predictive observation covariance. Cuthbert does not provide an observation-noise-perturbed ensemble, so <code>sample_source="auto"</code> uses the projected latent ensemble plus reproducibly sampled observation noise for ensemble scores. The aligned prediction at index zero is the inflated pre-update initial-prior forecast for the first observation, with no ODE transition; downstream code must not shift the sequence again.</p>
 <p><code>ObservationScoringConfig</code> is documented on the companion <a href="../../configurations/scoring_configs/">Scoring Configs</a> page.</p>
 
@@ -5975,6 +5986,65 @@
         <p>Base class for predictive-observation scoring rules.</p>
 <p>Subclasses define a per-time score array. <code>site_name</code> is available for
 integrations that want to record score arrays into named trace sites.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="dynestyx.evaluation.scoring.PredictiveMeanSquaredError" class="doc doc-heading">
+            <code>PredictiveMeanSquaredError</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+<a href="#dynestyx.evaluation.scoring.PredictiveMeanSquaredError" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><a class="autorefs autorefs-internal" title="BaseObservationScore
+
+
+  
+      dataclass
+   (dynestyx.evaluation.scoring.BaseObservationScore)" href="#dynestyx.evaluation.scoring.BaseObservationScore">BaseObservationScore</a></code></p>
+
+
+
+        <p>Score the one-step-ahead predictive observation mean. Lower is better.</p>
+<p>Average squared errors over observation components at each time step,
+returning one score per plate member and time with shape <code>(*plate, time, 1)</code>.</p>
 
 
 
