@@ -186,6 +186,7 @@ def build_cuthbert_filter(
             ),
             resampling_method=dataclasses.replace(
                 method,
+                alpha=overrides.get("resampling_alpha", method.alpha),
                 base_method=overrides.get("resampling_base_method", method.base_method),
                 differential_method=overrides.get(
                     "resampling_differential_method", method.differential_method

@@ -272,6 +272,20 @@ class BaseFilterConfig(abc.ABC):
     cov_rescaling: float | None = None
     crn_seed: PRNGKeyArray | None = None
 
+    def __post_init__(self):
+        # Only discrete KF and EKF support a backend other than their default.
+        sources = (
+            ("cd_dynamax", "cuthbert")
+            if isinstance(self, (KFConfig, EKFConfig))
+            and not isinstance(self, ContinuousTimeConfig)
+            else (type(self).filter_source,)
+        )
+        if self.filter_source not in sources:
+            raise ValueError(
+                f"{type(self).__name__} does not support filter_source={self.filter_source!r}. "
+                f"Expected one of {sources}."
+            )
+
     def gather_outputs(self, *step: Any, **kwargs: Any) -> FilterOutputs:
         """Gather a native filter state and its cumulative log likelihood."""
         filtered = step[-1]
@@ -634,6 +648,7 @@ class EnKFBaseConfig(BaseFilterConfig):
     ensemble_subspace: bool | None = None
 
     def __post_init__(self):
+        super().__post_init__()
         if self.ensemble_subspace and (
             self.localization is not None or self.filter_source != "cuthbert"
         ):
@@ -1052,6 +1067,7 @@ class KFConfig(BaseFilterConfig):
     associative: bool | None = None
 
     def __post_init__(self):
+        super().__post_init__()
         if self.associative is None:
             object.__setattr__(self, "associative", self.filter_source == "cuthbert")
 

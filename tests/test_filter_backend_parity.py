@@ -2,6 +2,7 @@
 
 import jax
 import jax.numpy as jnp
+import jaxtyping
 import numpy as np
 import pytest
 from cd_dynamax import ContDiscreteNonlinearGaussianSSM
@@ -181,3 +182,47 @@ def test_online_particle_overrides(model):
         resampling_method=configs.PFResamplingConfig(base_method="multinomial"),
     )
     check_posterior(model, config, states)
+
+
+@pytest.mark.parametrize(
+    ("config", "source"),
+    [
+        (configs.KFConfig, "typo"),
+        (configs.EKFConfig, "dynestyx"),
+        (configs.UKFConfig, "cuthbert"),
+        (configs.EnKFConfig, "cd_dynamax"),
+        (configs.PFConfig, "cd_dynamax"),
+        (configs.ContinuousTimeEKFConfig, "cuthbert"),
+        (configs.HMMConfig, "cuthbert"),
+    ],
+)
+def test_reject_unsupported_filter_source(config, source, monkeypatch):
+    # Exercise config validation without the test suite's optional type checker.
+    monkeypatch.setattr(jaxtyping.config, "jaxtyping_disable", True)
+    with pytest.raises(ValueError, match="filter_source"):
+        config(filter_source=source)
+
+
+def test_online_particle_alpha_override_changes_gradient():
+    def loglik(a, alpha, overrides):
+        model = dsx.LTI_discrete(
+            A=a.reshape(1, 1), Q=0.1 * jnp.eye(1), H=jnp.eye(1), R=0.2 * jnp.eye(1)
+        )
+        config = configs.PFConfig(
+            n_particles=16,
+            ess_threshold_ratio=1.0,
+            resampling_method=configs.PFResamplingConfig(alpha=alpha),
+        )
+        pf, _ = build_cuthbert_filter(
+            model, config, KEY, want_parallel=False, extra_filter_kwargs=overrides
+        )
+        inputs = step_inputs(model, TIMES, OBSERVATIONS, None, None)
+        return run_filter_steps(
+            pf, inputs, KEY, lambda state: state.log_normalizing_constant
+        )[-1]
+
+    grad = jax.grad(loglik)
+    default = grad(0.35, 1.0, {})
+    expected = grad(0.35, 0.0, {})
+    assert not jnp.isclose(default, expected)
+    np.testing.assert_allclose(grad(0.35, 1.0, {"resampling_alpha": 0.0}), expected)
