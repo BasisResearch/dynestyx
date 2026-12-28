@@ -4,8 +4,16 @@ import abc
 import dataclasses
 import math
 from collections.abc import Callable
-from functools import partial
-from typing import Any, ClassVar, Literal, Protocol
+from functools import cache, partial
+from typing import (
+    Any,
+    ClassVar,
+    Literal,
+    Protocol,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 import equinox as eqx
 import jax
@@ -186,6 +194,19 @@ class EnKFLocalizationFunctions:
             )
 
 
+@cache
+def _filter_sources(config_type: type) -> tuple[FilterSource | None, ...]:
+    """Resolve the concrete config's Literal or union of Literal backend names."""
+    annotation = get_type_hints(config_type)["filter_source"]
+    if get_origin(annotation) is Literal:
+        return get_args(annotation)
+    return tuple(
+        source
+        for member in get_args(annotation)
+        for source in ((None,) if member is type(None) else get_args(member))
+    )
+
+
 @dataclasses.dataclass(frozen=True)
 class BaseFilterConfig(abc.ABC):
     r"""Shared configuration options for dataclass-based filter configs.
@@ -273,13 +294,7 @@ class BaseFilterConfig(abc.ABC):
     crn_seed: PRNGKeyArray | None = None
 
     def __post_init__(self):
-        # Only discrete KF and EKF support a backend other than their default.
-        sources = (
-            ("cd_dynamax", "cuthbert")
-            if isinstance(self, (KFConfig, EKFConfig))
-            and not isinstance(self, ContinuousTimeConfig)
-            else (type(self).filter_source,)
-        )
+        sources = _filter_sources(type(self))
         if self.filter_source not in sources:
             raise ValueError(
                 f"{type(self).__name__} does not support filter_source={self.filter_source!r}. "

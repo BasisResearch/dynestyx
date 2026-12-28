@@ -1,5 +1,8 @@
 """Regression tests for backend forecast, key, and resampling conventions."""
 
+from dataclasses import dataclass
+from typing import Literal
+
 import jax
 import jax.numpy as jnp
 import jaxtyping
@@ -143,10 +146,16 @@ def test_cd_particle_history_retains_weights_before_resampling():
     )
 
 
+@dataclass(frozen=True)
+class CDOnlyKF(configs.KFConfig):
+    filter_source: Literal["cd_dynamax"] = "cd_dynamax"
+
+
 @pytest.mark.parametrize(
     ("config", "source"),
     [
         (configs.KFConfig, "typo"),
+        (CDOnlyKF, "cuthbert"),
         (configs.EKFConfig, "dynestyx"),
         (configs.UKFConfig, "cuthbert"),
         (configs.EnKFConfig, "cd_dynamax"),
