@@ -28,6 +28,7 @@ from dynestyx.evaluation.scoring import (
     EnergyScore,
     GaussianLogProbScore,
     ObservationWiseCRPSScore,
+    PredictiveMeanSquaredError,
 )
 from dynestyx.inference.filter_types import PredictedObservationOutputs
 from dynestyx.inference.filters import Filter
@@ -158,6 +159,25 @@ def _make_cuthbert_enkf_scoring_problem():
     return dynamics, obs_times, obs_values, ctrl_times, ctrl_values
 
 
+def test_predictive_mean_squared_error_preserves_plate_and_time():
+    scores = compute_observation_scores(
+        predicted_observations=PredictedObservationOutputs(
+            mean=jnp.array([[[1.0, 2.0], [4.0, 3.0]], [[2.0, 5.0], [4.0, 1.0]]])
+        ),
+        obs_values=jnp.array([[[2.0, 5.0], [0.0, 3.0]], [[2.0, 5.0], [2.0, 3.0]]]),
+        observation_dim=2,
+        scoring_config=ObservationScoringConfig(rules=(PredictiveMeanSquaredError(),)),
+        plate_shapes=(2,),
+    )
+    expected = jnp.array([[[5.0], [8.0]], [[0.0], [4.0]]])
+    assert jnp.array_equal(scores["predictive_mean_squared_error"], expected)
+
+
+def test_predictive_mean_squared_error_requires_mean():
+    with pytest.raises(ValueError, match="requires a predictive mean"):
+        PredictiveMeanSquaredError().compute(obs_values=jnp.ones((3, 1)))
+
+
 def test_observation_noise_covariance_sequence_uses_constant_structured_R():
     obs_times = jnp.linspace(0.0, 0.5, 6)
     R = jnp.array([[1.0]])
@@ -256,6 +276,7 @@ def test_continuous_filter_scoring_sites_match_pure_backend_outputs(
     scoring_config = ObservationScoringConfig(
         rules=(
             GaussianLogProbScore(),
+            PredictiveMeanSquaredError(),
             DawidSebastianiScore(),
             ObservationWiseCRPSScore(),
         )
@@ -293,6 +314,11 @@ def test_continuous_filter_scoring_sites_match_pure_backend_outputs(
         obs_values=obs_values,
         ctrl_times=ctrl_times,
         ctrl_values=ctrl_values,
+    )
+
+    scalar_errors = jnp.square(obs_values.reshape(-1, 1) - predictions.mean)
+    assert jnp.array_equal(
+        tr["f_predictive_mean_squared_error"]["value"], scalar_errors
     )
 
     assert_tree_all_finite(

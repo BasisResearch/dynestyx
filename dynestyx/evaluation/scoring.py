@@ -79,6 +79,30 @@ class BaseObservationScore(abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True)
+class PredictiveMeanSquaredError(BaseObservationScore):
+    """Score the one-step-ahead predictive observation mean. Lower is better.
+
+    Average squared errors over observation components at each time step,
+    returning one score per plate member and time with shape ``(*plate, time, 1)``.
+    """
+
+    @property
+    def default_name(self) -> str:
+        return "predictive_mean_squared_error"
+
+    def compute(
+        self,
+        *,
+        obs_values: Float[Array, "*plate time observation_dim"],
+        pred_mean: Float[Array, "*plate time observation_dim"] | None = None,
+        **kwargs,
+    ) -> Float[Array, "*plate time 1"]:
+        if pred_mean is None:
+            raise ValueError("PredictiveMeanSquaredError requires a predictive mean.")
+        return jnp.mean(jnp.square(obs_values - pred_mean), axis=-1, keepdims=True)
+
+
+@dataclasses.dataclass(frozen=True)
 class GaussianLogProbScore(BaseObservationScore):
     """Per-time multivariate Gaussian log-probability score.
 
@@ -282,4 +306,5 @@ __all__ = [
     "GaussianLogProbScore",
     "ObservationEnsembleSampleSource",
     "ObservationWiseCRPSScore",
+    "PredictiveMeanSquaredError",
 ]
