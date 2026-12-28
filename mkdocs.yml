@@ -15,6 +15,7 @@ repo_url: https://github.com/BasisResearch/dynestyx
 nav:
   - Welcome: index.md
   - Tutorials: 
+    - "The long rollout problem in Lorenz 63": tutorials/dynamical_systems_dynestyx.ipynb
     - "Quickstart: Writing dynestyx models": tutorials/quickstart.ipynb
     - A Mathematical Introduction: math_intro.md
     - A Gentle Introduction:
