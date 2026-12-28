@@ -26,6 +26,7 @@ from cd_dynamax.src.continuous_discrete_nonlinear_ssm.inference_dpf import (
 from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
     PosteriorCDNLSSMFiltered,
 )
+from cd_dynamax.src.utils.debug_utils import psd
 from cd_dynamax.src.utils.gaussian_emissions import (
     gaussian_emission_log_prob,
     mask_emission_covariance,
@@ -72,15 +73,21 @@ def _solver_kwargs(config: ContinuousTimeFilterConfig):
     }
 
 
-def _diagnostics(enabled, mean, cov, obs_mean, obs_cov):
-    if enabled:
-        return dict(
-            y_pred_mean=mean,
-            y_pred_cov=cov,
-            y_obs_pred_mean=obs_mean,
-            y_obs_pred_cov=obs_cov,
-        )
-    return {}
+_MOMENT_FIELDS = ("y_pred_mean", "y_pred_cov", "y_obs_pred_mean", "y_obs_pred_cov")
+
+
+def _diagnostics(config, mean, cov, obs_mean, obs_cov):
+    if not wants_observation_prediction_diagnostics(config):
+        return {}
+    return dict(zip(_MOMENT_FIELDS, (mean, cov, obs_mean, obs_cov), strict=True))
+
+
+def _score_observation(config, y, mean, cov, R):
+    """Score the KF/EKF forecast on observed coordinates, keeping full diagnostics."""
+    mask = ~jnp.isnan(y)
+    obs_cov = psd(cov + R, warn=config.warn)
+    ll = gaussian_emission_log_prob(y, mean, obs_cov, mask)
+    return mask, ll, _diagnostics(config, mean, cov, mean, obs_cov)
 
 
 def build_kf(
@@ -93,7 +100,6 @@ def build_kf(
         **config.diffeqsolve_kwargs,
     }
     warn = config.warn
-    diagnostics = wants_observation_prediction_diagnostics(config)
     # dsx_to_cdlgssm_params resolves the constant matrices, including zero
     # control weights and biases when the model omits them.
     B, b = params.dynamics.input_weights, params.dynamics.bias
@@ -107,10 +113,8 @@ def build_kf(
         return kf._predict(*moments, F, C, B, b, Q, x.u_prev, warn=warn)
 
     def condition(moments, x):
-        mask = ~jnp.isnan(x.y)
         mean, cov = kf._emission_predicted_moments(*moments, H, D, d, x.u, warn=warn)
-        obs_cov = kf.psd(cov + R, warn=warn)
-        ll = gaussian_emission_log_prob(x.y, mean, obs_cov, mask)
+        mask, ll, fields = _score_observation(config, x.y, mean, cov, R)
         filtered = kf._condition_on(
             *moments,
             jnp.where(mask[:, None], H, 0),
@@ -121,12 +125,10 @@ def build_kf(
             jnp.where(mask, x.y, 0),
             warn=warn,
         )
-        return ll, filtered, _diagnostics(diagnostics, mean, cov, mean, obs_cov)
+        return ll, filtered, fields
 
     return gaussian_filter(
-        (params.initial.mean, params.initial.cov),
-        predict,
-        condition,
+        (params.initial.mean, params.initial.cov), predict, condition
     )
 
 
@@ -141,7 +143,6 @@ def build_ekf(
         **_solver_kwargs(config),
     )
     warn = config.warn
-    diagnostics = wants_observation_prediction_diagnostics(config)
     initial = (params.initial.mean.f(), params.initial.cov.f())
     h = params.emissions.emission_function.f
     H = jax.jacfwd(h)
@@ -152,17 +153,15 @@ def build_ekf(
         )
 
     def condition(moments, x):
-        mask = ~jnp.isnan(x.y)
         R = params.emissions.emission_cov.f(None, x.u, x.time)
         mean, cov = ekf._emission_predicted_moments(
             *moments, h, H, x.u, x.time, warn=warn
         )
-        obs_cov = ekf.psd(cov + R, warn=warn)
-        ll = gaussian_emission_log_prob(x.y, mean, obs_cov, mask)
+        mask, ll, fields = _score_observation(config, x.y, mean, cov, R)
         filtered = ekf._condition_on(
             *moments, h, H, R, x.u, x.y, x.time, 1, hp, warn=warn, mask=mask
         )
-        return ll, filtered, _diagnostics(diagnostics, mean, cov, mean, obs_cov)
+        return ll, filtered, fields
 
     return gaussian_filter(initial, predict, condition)
 
@@ -182,12 +181,11 @@ def build_ukf(
         **_solver_kwargs(config),
     )
     warn = config.warn
-    diagnostics = wants_observation_prediction_diagnostics(config)
     initial = (params.initial.mean.f(), params.initial.cov.f())
     h = params.emissions.emission_function.f
-    n = params.dynamics.diffusion_cov.f(None, None, None).shape[0]
+    n = model.state_dim
     scale = ukf._compute_lambda(hp.alpha, hp.kappa, n)
-    wm, wc, W = ukf._compute_weights(n, hp.alpha, hp.beta, scale)
+    weights = ukf._compute_weights(n, hp.alpha, hp.beta, scale)
 
     def predict(moments, x):
         return ukf._predict(
@@ -196,9 +194,7 @@ def build_ukf(
             x.time_prev,
             x.time,
             scale,
-            wm,
-            wc,
-            W,
+            *weights,
             x.u_prev,
             hp,
             warn=warn,
@@ -206,6 +202,7 @@ def build_ukf(
 
     def condition(moments, x):
         R = params.emissions.emission_cov.f(None, x.u, x.time)
+        wm, wc, _ = weights
         ll, m, P, mean, cov, obs_mean, obs_cov = ukf._condition_on(
             *moments,
             h,
@@ -219,7 +216,7 @@ def build_ukf(
             warn=warn,
             mask=~jnp.isnan(x.y),
         )
-        return ll, (m, P), _diagnostics(diagnostics, mean, cov, obs_mean, obs_cov)
+        return ll, (m, P), _diagnostics(config, mean, cov, obs_mean, obs_cov)
 
     return gaussian_filter(initial, predict, condition)
 
@@ -241,18 +238,10 @@ def build_enkf(
         **_solver_kwargs(config),
     )
     warn = config.warn
-    diagnostics = wants_observation_prediction_diagnostics(config)
 
     observation_fields = (
-        (
-            "y_pred_mean",
-            "y_pred_cov",
-            "y_obs_pred_mean",
-            "y_obs_pred_cov",
-            "y_ens_pred",
-            "y_obs_ens_pred",
-        )
-        if diagnostics
+        (*_MOMENT_FIELDS, "y_ens_pred", "y_obs_ens_pred")
+        if wants_observation_prediction_diagnostics(config)
         else ()
     )
 
@@ -293,7 +282,7 @@ def build_enkf(
         ll = ll + analysis["loglik_step"]
         mean = jnp.mean(ensemble, axis=0)
         centered = ensemble - mean
-        cov = enkf.psd(
+        cov = psd(
             jnp.sum(enkf._outer(centered, centered), axis=0) / (hp.N_particles - 1),
             warn=warn,
         )

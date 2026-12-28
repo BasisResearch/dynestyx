@@ -13,15 +13,8 @@ from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
 
 import dynestyx as dsx
 from dynestyx import configs
-from dynestyx.inference.filter_interface import (
-    run_filter_steps,
-    step_inputs,
-)
 from dynestyx.inference.filter_types import FilterOutputs
 from dynestyx.inference.integrations.cd_dynamax.utils import dsx_to_cd_dynamax
-from dynestyx.inference.integrations.cuthbert.discrete_filter import (
-    build_cuthbert_filter,
-)
 
 TIMES = jnp.array([0.0, 0.1, 0.25, 0.3])
 OBSERVATIONS = jnp.array([[0.1], [-0.5], [0.6], [0.3]])
@@ -29,7 +22,7 @@ CONTROLS = jnp.array([[0.2], [-0.3], [0.4], [-0.5]])
 KEY = jax.random.PRNGKey(42)
 
 
-def check_posterior(model, config, expected):
+def filter_states(model, config):
     with dsx.Filter(config):
         result = dsx.condition(
             "x",
@@ -39,22 +32,7 @@ def check_posterior(model, config, expected):
             ctrl_times=TIMES,
             ctrl_values=CONTROLS,
         )
-    assert jax.tree.structure(result.states) == jax.tree.structure(expected)
-    for (path, ref), got in zip(
-        jax.tree.leaves_with_path(expected), jax.tree.leaves(result.states), strict=True
-    ):
-        np.testing.assert_allclose(got, ref, atol=2e-5, rtol=1e-4, err_msg=str(path))
-
-
-@pytest.fixture
-def model():
-    return dsx.LTI_discrete(
-        A=jnp.array([[0.9]]),
-        Q=0.1 * jnp.eye(1),
-        H=jnp.eye(1),
-        R=0.2 * jnp.eye(1),
-        B=jnp.eye(1),
-    )
+    return result.states
 
 
 class CustomUKF(configs.PredictUpdateFilterConfig):
@@ -68,17 +46,15 @@ class CustomUKF(configs.PredictUpdateFilterConfig):
 @pytest.mark.parametrize(
     "config", [configs.EKFConfig(filter_source="cd_dynamax"), CustomUKF()]
 )
-def test_discrete_forecasts_include_the_terminal_step(config, model):
-    with dsx.Filter(config):
-        result = dsx.condition(
-            "x",
-            model,
-            obs_times=TIMES,
-            obs_values=OBSERVATIONS,
-            ctrl_times=TIMES,
-            ctrl_values=CONTROLS,
-        )
-    posterior = result.states
+def test_discrete_forecasts_include_the_terminal_step(config):
+    model = dsx.LTI_discrete(
+        A=0.9 * jnp.eye(1),
+        Q=0.1 * jnp.eye(1),
+        H=jnp.eye(1),
+        R=0.2 * jnp.eye(1),
+        B=jnp.eye(1),
+    )
+    posterior = filter_states(model, config)
     assert isinstance(posterior, PosteriorGSSMFiltered)
     assert (
         posterior.filtered_means is not None
@@ -129,7 +105,13 @@ def test_cd_enkf_preserves_seeded_forecast_and_analysis_schedule():
             "y_obs_ens_pred",
         ],
     )
-    check_posterior(model, config, expected)
+    actual = filter_states(model, config)
+    assert jax.tree.structure(actual) == jax.tree.structure(expected)
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=2e-5, rtol=1e-4),
+        actual,
+        expected,
+    )
 
 
 def test_cd_particle_history_retains_weights_before_resampling():
@@ -158,32 +140,6 @@ def test_cd_particle_history_retains_weights_before_resampling():
     )
 
 
-def test_online_particle_overrides(model):
-    pf, parallel = build_cuthbert_filter(
-        model,
-        configs.PFConfig(),
-        KEY,
-        want_parallel=False,
-        extra_filter_kwargs=dict(
-            n_filter_particles=12,
-            resampling_base_method="multinomial",
-            ess_threshold=1.0,
-        ),
-    )
-    inputs = step_inputs(model, TIMES, OBSERVATIONS, TIMES, CONTROLS)
-    inputs = inputs._replace(
-        time_prev=inputs.time_prev.at[0].set(2 * TIMES[0] - TIMES[1])
-    )
-    states = run_filter_steps(pf, inputs, KEY, lambda state: state, parallel=parallel)
-    config = configs.PFConfig(
-        crn_seed=KEY,
-        n_particles=12,
-        ess_threshold_ratio=1.0,
-        resampling_method=configs.PFResamplingConfig(base_method="multinomial"),
-    )
-    check_posterior(model, config, states)
-
-
 @pytest.mark.parametrize(
     ("config", "source"),
     [
@@ -201,28 +157,3 @@ def test_reject_unsupported_filter_source(config, source, monkeypatch):
     monkeypatch.setattr(jaxtyping.config, "jaxtyping_disable", True)
     with pytest.raises(ValueError, match="filter_source"):
         config(filter_source=source)
-
-
-def test_online_particle_alpha_override_changes_gradient():
-    def loglik(a, alpha, overrides):
-        model = dsx.LTI_discrete(
-            A=a.reshape(1, 1), Q=0.1 * jnp.eye(1), H=jnp.eye(1), R=0.2 * jnp.eye(1)
-        )
-        config = configs.PFConfig(
-            n_particles=16,
-            ess_threshold_ratio=1.0,
-            resampling_method=configs.PFResamplingConfig(alpha=alpha),
-        )
-        pf, _ = build_cuthbert_filter(
-            model, config, KEY, want_parallel=False, extra_filter_kwargs=overrides
-        )
-        inputs = step_inputs(model, TIMES, OBSERVATIONS, None, None)
-        return run_filter_steps(
-            pf, inputs, KEY, lambda state: state.log_normalizing_constant
-        )[-1]
-
-    grad = jax.grad(loglik)
-    default = grad(0.35, 1.0, {})
-    expected = grad(0.35, 0.0, {})
-    assert not jnp.isclose(default, expected)
-    np.testing.assert_allclose(grad(0.35, 1.0, {"resampling_alpha": 0.0}), expected)

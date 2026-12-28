@@ -278,74 +278,48 @@ def dsx_to_cdlgssm_params(dsx_model: DynamicalModel) -> ParamsCDLGSSM:
 def dsx_to_cd_dynamax(
     dsx_model: DynamicalModel, cd_model: SSMType | None = None
 ) -> tuple[Any, bool]:
-    """
-    Maps a dsx Dynamical Model to a CD-Dynamax-compatible model.
-    """
-
-    shared_params: dict[str, Any] = {}
-
-    ## Map state evolution ##
-    state_evo = dsx_model.state_evolution
-    if isinstance(
-        state_evo,
+    """Bind continuous dynamics and either Gaussian moments or distributions."""
+    evo = dsx_model.state_evolution
+    n = dsx_model.state_dim
+    if not isinstance(
+        evo,
         (
             DeterministicContinuousTimeStateEvolution,
             StochasticContinuousTimeStateEvolution,
         ),
     ):
-        if state_evo.drift is None and state_evo.potential is None:
-            raise ValueError("Both drift and potential are None; define at least one.")
-        shared_params.update(
-            {
-                "dynamics_drift": state_evo.total_drift,
-            }
-        )
-    if isinstance(state_evo, StochasticContinuousTimeStateEvolution):
-        diffusion_coeff = _as_cd_dynamax_diffusion_coefficient(
-            state_evo,
-            dsx_model.state_dim,
-        )
-        shared_params.update(
-            {
-                "dynamics_diffusion_coefficient": diffusion_coeff,
-                "dynamics_diffusion_cov": jnp.eye(dsx_model.state_dim),
-            }
-        )
-    elif isinstance(state_evo, DeterministicContinuousTimeStateEvolution):
-        shared_params.update(
-            {
-                "dynamics_diffusion_coefficient": jnp.zeros(
-                    (dsx_model.state_dim, dsx_model.state_dim)
-                ),
-                "dynamics_diffusion_cov": jnp.eye(dsx_model.state_dim),
-            }
-        )
-    elif isinstance(state_evo, LinearGaussianStateEvolution):
         raise NotImplementedError(
-            f"State evolution of type {type(state_evo)} is not supported yet."
+            f"State evolution of type {type(evo)} is not supported yet."
         )
-    else:
-        raise NotImplementedError(
-            f"State evolution of type {type(state_evo)} is not supported yet."
-        )
+    if evo.drift is None and evo.potential is None:
+        raise ValueError("Both drift and potential are None; define at least one.")
 
-    uses_nonlinear_non_gaussian_api = isinstance(cd_model, ContDiscreteNonlinearSSM)
-
-    ## Map initial condition ##
+    model_params: dict[str, Any] = dict(
+        dynamics_drift=evo.total_drift,
+        dynamics_diffusion_coefficient=(
+            _as_cd_dynamax_diffusion_coefficient(evo, n)
+            if isinstance(evo, StochasticContinuousTimeStateEvolution)
+            else jnp.zeros((n, n))
+        ),
+        dynamics_diffusion_cov=jnp.eye(n),
+    )
+    particles = isinstance(cd_model, ContDiscreteNonlinearSSM)
     ic = dsx_model.initial_condition
-    if uses_nonlinear_non_gaussian_api:
-        initial_distribution = (
+    if particles:
+        model_params["initial_distribution"] = (
             _NumpyroDistributionAdapter(ic) if isinstance(ic, dist.Distribution) else ic
         )
     else:
-        initial_mean, initial_cov = gaussian_moments(ic, dsx_model.state_dim)
-        initial_mean = squeeze_leading_singletons(initial_mean, 1)
-        initial_cov = squeeze_leading_singletons(initial_cov, 2)
+        mean, cov = gaussian_moments(ic, n)
+        model_params.update(
+            initial_mean=squeeze_leading_singletons(mean, 1),
+            initial_cov=squeeze_leading_singletons(cov, 2),
+        )
 
-    ## Map observation model ##
     obs = dsx_model.observation_model
-    non_gaussian_flag = False
-
+    non_gaussian_flag = not isinstance(
+        obs, (LinearGaussianObservation, GaussianObservation)
+    )
     if isinstance(obs, LinearGaussianObservation):
         _require_constant_linear_gaussian_fields(
             obs,
@@ -358,74 +332,34 @@ def dsx_to_cd_dynamax(
             ),
         )
 
-        # The guard above ensures the parameters are constant arrays.
-        H_matrix = cast(jnp.ndarray, obs.H)
-        D_matrix = None if obs.D is None else cast(jnp.ndarray, obs.D)
-        R_matrix = covariance_matrix(
-            cast(Covariance | jnp.ndarray, obs.R), dsx_model.observation_dim
-        )
+        H, D, _, R = obs.params_at(0)
 
         def emission_function(x, u, t):
-            if x.ndim > 1:
-                return x @ H_matrix.T + (
-                    D_matrix @ u if D_matrix is not None and u is not None else 0
-                )
-            else:
-                return H_matrix @ x + (
-                    D_matrix @ u if D_matrix is not None and u is not None else 0
-                )
+            mean = x @ H.T if x.ndim > 1 else H @ x
+            return mean + D @ u if D is not None and u is not None else mean
 
-        if uses_nonlinear_non_gaussian_api:
-            emission_distribution = _ConditionalDistributionAdapter(
-                lambda x=None, u=None, t=None: dist.MultivariateNormal(
-                    loc=jnp.atleast_1d(jnp.asarray(emission_function(x, u, t))),
-                    covariance_matrix=jnp.atleast_2d(R_matrix),
+        if particles:
+            model_params["emission_distribution"] = _ConditionalDistributionAdapter(
+                lambda x, u, t: dist.MultivariateNormal(
+                    loc=jnp.atleast_1d(emission_function(x, u, t)),
+                    covariance_matrix=jnp.atleast_2d(R),
                 )
             )
-
-            model_params = {
-                **shared_params,
-                "initial_distribution": initial_distribution,
-                "emission_distribution": emission_distribution,
-            }
         else:
-            model_params = {
-                **shared_params,
-                "initial_mean": initial_mean,
-                "initial_cov": initial_cov,
-                "emission_function": emission_function,
-                "emission_cov": R_matrix,  # type: ignore
-            }
+            model_params.update(emission_function=emission_function, emission_cov=R)
+    elif particles:
+        model_params["emission_distribution"] = _as_emission_distribution(obs)
     elif isinstance(obs, GaussianObservation):
-        if uses_nonlinear_non_gaussian_api:
-            model_params = {
-                **shared_params,
-                "initial_distribution": initial_distribution,
-                "emission_distribution": _as_emission_distribution(obs),
-            }
-        else:
-            model_params = {
-                **shared_params,
-                "initial_mean": initial_mean,
-                "initial_cov": initial_cov,
-                "emission_function": obs.h,
-                "emission_cov": covariance_matrix(obs.R, dsx_model.observation_dim),
-            }
+        model_params.update(
+            emission_function=obs.h,
+            emission_cov=covariance_matrix(obs.R, dsx_model.observation_dim),
+        )
     else:
-        if not uses_nonlinear_non_gaussian_api:
-            raise TypeError(
-                "Continuous-time EKF/UKF/EnKF require LinearGaussianObservation "
-                "or GaussianObservation. Use ContinuousTimeDPFConfig for "
-                "other observation models."
-            )
-        non_gaussian_flag = True
-        model_params = {
-            **shared_params,
-            "initial_distribution": initial_distribution,
-            "emission_distribution": _as_emission_distribution(
-                dsx_model.observation_model
-            ),
-        }
+        raise TypeError(
+            "Continuous-time EKF/UKF/EnKF require LinearGaussianObservation "
+            "or GaussianObservation. Use ContinuousTimeDPFConfig for "
+            "other observation models."
+        )
 
     if cd_model is None:
         cd_model = ContDiscreteNonlinearGaussianSSM(

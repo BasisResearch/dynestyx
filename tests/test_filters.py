@@ -18,12 +18,16 @@ from dynestyx.configs.filters import (
     PFConfig,
     PFResamplingConfig,
 )
+from dynestyx.inference.filter_interface import run_filter_steps, step_inputs
 from dynestyx.inference.filters import Filter
 from dynestyx.inference.integrations.cuthbert.discrete import (
     compute_cuthbert_filter,
 )
 from dynestyx.inference.integrations.cuthbert.discrete import (
     run_discrete_filter as run_cuthbert_discrete_filter,
+)
+from dynestyx.inference.integrations.cuthbert.discrete_filter import (
+    build_cuthbert_filter,
 )
 from dynestyx.models import (
     ContinuousTimeStateEvolution,
@@ -210,28 +214,52 @@ def test_compute_cuthbert_filter_returns_observation_aligned_states(filter_confi
         assert_finite(states.chol_cov, where="states.chol_cov")
 
 
-def test_cuthbert_pf_resampling_alpha():
-    def loglik(coefficient, alpha):
-        value, _ = compute_cuthbert_filter(
-            _make_discrete_lti_dynamics(coefficient),
-            PFConfig(
-                n_particles=16,
-                ess_threshold_ratio=1.0,
-                resampling_method=PFResamplingConfig(alpha=alpha),
-            ),
-            key=jr.PRNGKey(2),
-            obs_times=jnp.arange(3.0),
-            obs_values=jnp.array([[0.0], [0.5], [-0.25]]),
-        )
-        return value
+def test_cuthbert_pf_resampling_alpha_and_online_overrides():
+    key = jr.PRNGKey(2)
+    times = jnp.arange(3.0)
+    ys = jnp.array([[0.0], [0.5], [-0.25]])
 
-    value_and_grad = jax.value_and_grad(loglik)
-    full_value, full_grad = value_and_grad(0.35, 1.0)
-    zero_value, zero_grad = value_and_grad(0.35, 0.0)
+    def loglik(coefficient, alpha, online=False):
+        model = _make_discrete_lti_dynamics(coefficient)
+        if online:
+            pf, _ = build_cuthbert_filter(
+                model,
+                PFConfig(),
+                key,
+                want_parallel=False,
+                extra_filter_kwargs=dict(
+                    n_filter_particles=16,
+                    ess_threshold=1.0,
+                    resampling_base_method="multinomial",
+                    resampling_alpha=alpha,
+                ),
+            )
+            inputs = step_inputs(model, times, ys, None, None)
+            # Match the first transition time recorded by the batch filter.
+            inputs = inputs._replace(time_prev=times - 1)
+            states = run_filter_steps(pf, inputs, key, lambda state: state)
+            return states.log_normalizing_constant[-1], states
+        config = PFConfig(
+            n_particles=16,
+            ess_threshold_ratio=1.0,
+            resampling_method=PFResamplingConfig(
+                base_method="multinomial", alpha=alpha
+            ),
+        )
+        return compute_cuthbert_filter(
+            model, config, key, obs_times=times, obs_values=ys
+        )
+
+    value_and_grad = jax.value_and_grad(loglik, has_aux=True)
+    (full_value, _), full_grad = value_and_grad(0.35, 1.0)
+    (zero_value, states), zero_grad = value_and_grad(0.35, 0.0)
+    (_, online_states), online_grad = value_and_grad(0.35, 0.0, online=True)
 
     assert jnp.allclose(full_value, zero_value)
     assert jnp.isfinite(full_grad) & jnp.isfinite(zero_grad)
     assert not jnp.isclose(full_grad, zero_grad)
+    assert jnp.allclose(online_grad, zero_grad)
+    assert jax.tree.all(jax.tree.map(jnp.allclose, online_states, states))
 
 
 def test_compute_cuthbert_filter_can_return_raw_cuthbert_states():
