@@ -11,6 +11,26 @@ from jaxtyping import Real
 _CONTROL_EXTEND_EPSILON = 1e-5
 
 
+def _controls_at_observations(
+    times: Real[Array, " time"],
+    ctrl_times: Real[Array, " control_time"] | None,
+    controls: Real[Array, "control_time control_dim"] | None,
+    *,
+    control_dim: int,
+    dtype=None,
+) -> Real[Array, "time control_dim"]:
+    """Select one control per observation from a validated, sorted grid."""
+    if controls is None:
+        return jnp.zeros((len(times), control_dim), dtype=dtype)
+    if len(controls) == len(times):
+        return controls
+    if len(controls) < len(times):
+        raise ValueError("Each observation time requires a control.")
+    if ctrl_times is None:
+        raise ValueError("ctrl_times is required to align controls to observations.")
+    return controls[jnp.searchsorted(ctrl_times, times, side="left")]
+
+
 def _validate_controls(
     obs_times: Real[Array, "*obs_time_plate obs_time"] | None,
     predict_times: Real[Array, "*predict_time_plate predict_time"] | None,

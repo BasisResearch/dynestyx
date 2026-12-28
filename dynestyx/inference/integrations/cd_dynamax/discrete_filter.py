@@ -2,7 +2,6 @@
 
 import dataclasses
 import warnings
-from functools import partial
 from typing import Unpack, cast
 
 import jax
@@ -15,7 +14,11 @@ from jax.experimental import sparse as jax_sparse
 from jaxtyping import Array, PRNGKeyArray, Real
 
 from dynestyx.configs.filters import BaseFilterConfig, EKFConfig, KFConfig, UKFConfig
-from dynestyx.inference.filter_interface import _legacy_filter_result, filter_history
+from dynestyx.inference.filter_interface import (
+    _legacy_filter_result,
+    _warn_deprecated_filter,
+    filter_history,
+)
 from dynestyx.inference.filter_types import FilterObservations, PredictUpdateFilter
 from dynestyx.inference.integrations.cd_dynamax.utils import (
     _require_constant_linear_gaussian_fields,
@@ -28,6 +31,7 @@ from dynestyx.models import (
     LinearGaussianObservation,
     LinearGaussianStateEvolution,
 )
+from dynestyx.utils.controls import _controls_at_observations
 
 
 def _lti_to_lgssm_params(dynamics: DynamicalModel):
@@ -89,18 +93,9 @@ def _prepare_inputs(
     Real[Array, "obs_time control_dim"],
 ]:
     """Prepare emissions and inputs arrays for cd-dynamax discrete filters."""
-    emissions = obs_values
-    t1 = emissions.shape[0]
-    control_dim = dynamics.control_dim
-    if ctrl_values is None:
-        inputs = jnp.zeros((t1, control_dim))
-    elif ctrl_values.shape[0] > t1:
-        aligned_ctrl_times = cast(Real[Array, " ctrl_time"], ctrl_times)
-        inds = jnp.searchsorted(aligned_ctrl_times, obs_times, side="left")
-        inputs = ctrl_values[inds]
-    else:
-        inputs = ctrl_values
-    return emissions, inputs
+    return obs_values, _controls_at_observations(
+        obs_times, ctrl_times, ctrl_values, control_dim=dynamics.control_dim
+    )
 
 
 def build_kf(dynamics: DynamicalModel) -> PredictUpdateFilter:
@@ -124,7 +119,9 @@ def build_kf(dynamics: DynamicalModel) -> PredictUpdateFilter:
     )
 
 
-def build_ekf(dynamics: DynamicalModel) -> PredictUpdateFilter:
+def build_ekf(
+    dynamics: DynamicalModel, config: EKFConfig | None = None
+) -> PredictUpdateFilter:
     params_nl = gaussian_to_nlgssm_params(dynamics)
     f, h = params_nl.dynamics_function, params_nl.emission_function
     Q, R = params_nl.dynamics_covariance, params_nl.emission_covariance
@@ -178,12 +175,7 @@ def build_ukf(dynamics: DynamicalModel, config: UKFConfig) -> PredictUpdateFilte
     )
 
 
-def compute_cd_dynamax_discrete_filter(
-    dynamics: DynamicalModel,
-    filter_config: BaseFilterConfig,
-    key: PRNGKeyArray | None = None,
-    **observations: Unpack[FilterObservations],
-):
+def _cd_config(filter_config: BaseFilterConfig):
     if not isinstance(filter_config, (KFConfig, EKFConfig, UKFConfig)):
         raise ValueError(
             f"Unsupported cd-dynamax discrete config: {type(filter_config).__name__}"
@@ -195,7 +187,22 @@ def compute_cd_dynamax_discrete_filter(
         filter_config = dataclasses.replace(
             filter_config, filter_source="cd_dynamax", **overrides
         )
-    return filter_history(dynamics, filter_config, key, **observations)[1].states
+    return filter_config
 
 
-run_discrete_filter = partial(_legacy_filter_result, compute_cd_dynamax_discrete_filter)
+def compute_cd_dynamax_discrete_filter(
+    dynamics: DynamicalModel,
+    filter_config: BaseFilterConfig,
+    key: PRNGKeyArray | None = None,
+    **observations: Unpack[FilterObservations],
+):
+    _warn_deprecated_filter("compute_cd_dynamax_discrete_filter")
+    _, outputs = filter_history(
+        dynamics, _cd_config(filter_config), key, **observations
+    )
+    return outputs.states
+
+
+def run_discrete_filter(name, dynamics, filter_config, key=None, **kwargs):
+    _warn_deprecated_filter("run_discrete_filter")
+    return _legacy_filter_result(dynamics, _cd_config(filter_config), key, **kwargs)

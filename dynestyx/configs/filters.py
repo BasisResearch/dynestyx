@@ -927,6 +927,17 @@ class PFConfig(PFBaseConfig):
         return build_pf(model, self)
 
 
+def _discrete_backend(source: CuthbertOrCDDynamaxFilterSource):
+    # Import lazily because both integrations depend on these config classes.
+    if source == "cd_dynamax":
+        from dynestyx.inference.integrations.cd_dynamax import discrete_filter
+    elif source == "cuthbert":
+        from dynestyx.inference.integrations.cuthbert import discrete_filter
+    else:
+        raise ValueError(f"Unknown filter_source={source!r}.")
+    return discrete_filter
+
+
 @dataclasses.dataclass(frozen=True)
 class EKFConfig(BaseFilterConfig):
     r"""Extended Kalman Filter (EKF) for discrete-time models.
@@ -983,15 +994,7 @@ class EKFConfig(BaseFilterConfig):
     def build_filter(
         self, model: DynamicalModel
     ) -> PredictUpdateFilter | CuthbertFilter:
-        if self.filter_source == "cd_dynamax":
-            from dynestyx.inference.integrations.cd_dynamax.discrete_filter import (
-                build_ekf,
-            )
-
-            return build_ekf(model)
-        from dynestyx.inference.integrations.cuthbert.discrete_filter import build_ekf
-
-        return build_ekf(model, self)
+        return _discrete_backend(self.filter_source).build_ekf(model, self)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1080,15 +1083,7 @@ class KFConfig(BaseFilterConfig):
     def build_filter(
         self, model: DynamicalModel
     ) -> PredictUpdateFilter | CuthbertFilter:
-        if self.filter_source == "cd_dynamax":
-            from dynestyx.inference.integrations.cd_dynamax.discrete_filter import (
-                build_kf,
-            )
-
-            return build_kf(model)
-        from dynestyx.inference.integrations.cuthbert.discrete_filter import build_kf
-
-        return build_kf(model)
+        return _discrete_backend(self.filter_source).build_kf(model)
 
 
 @dataclasses.dataclass(frozen=True)

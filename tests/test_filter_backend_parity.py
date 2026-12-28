@@ -13,8 +13,11 @@ from cd_dynamax.src.continuous_discrete_nonlinear_ssm.models import (
 
 import dynestyx as dsx
 from dynestyx import configs
+from dynestyx.inference.filter_interface import step_inputs
 from dynestyx.inference.filter_types import FilterOutputs
+from dynestyx.inference.integrations.cd_dynamax import continuous, discrete
 from dynestyx.inference.integrations.cd_dynamax.utils import dsx_to_cd_dynamax
+from dynestyx.inference.integrations.cuthbert import discrete as cuthbert
 
 TIMES = jnp.array([0.0, 0.1, 0.25, 0.3])
 OBSERVATIONS = jnp.array([[0.1], [-0.5], [0.6], [0.3]])
@@ -157,3 +160,70 @@ def test_reject_unsupported_filter_source(config, source, monkeypatch):
     monkeypatch.setattr(jaxtyping.config, "jaxtyping_disable", True)
     with pytest.raises(ValueError, match="filter_source"):
         config(filter_source=source)
+
+
+def test_control_alignment_for_filter_and_smoother():
+    model = dsx.LTI_discrete(
+        A=jnp.eye(1), Q=jnp.eye(1), H=jnp.eye(1), R=jnp.eye(1), B=jnp.eye(1)
+    )
+    times, ys = TIMES[::2], OBSERVATIONS[::2]
+
+    def align(controls):
+        inputs = step_inputs(model, times, ys, TIMES, controls)
+        _, smoother = discrete._prepare_inputs(model, ys, times, TIMES, controls)
+        return inputs.u, inputs.u_prev, smoother
+
+    grids = jnp.stack([CONTROLS, -CONTROLS])
+    current, previous, smoother = jax.vmap(align)(grids)
+    np.testing.assert_array_equal(current, grids[:, ::2])
+    np.testing.assert_array_equal(previous, grids[:, [0, 0]])
+    np.testing.assert_array_equal(smoother, current)
+    with pytest.raises(ValueError, match="requires a control"):
+        step_inputs(model, times, ys, TIMES[:1], CONTROLS[:1])
+
+
+@pytest.mark.parametrize(
+    "compute, run, config",
+    [
+        (
+            continuous.compute_continuous_filter,
+            continuous.run_continuous_filter,
+            configs.ContinuousTimeKFConfig(),
+        ),
+        # Legacy entry points selected their own backend regardless of the config default.
+        (
+            cuthbert.compute_cuthbert_filter,
+            cuthbert.run_discrete_filter,
+            configs.KFConfig(),
+        ),
+        (
+            discrete.compute_cd_dynamax_discrete_filter,
+            discrete.run_discrete_filter,
+            configs.KFConfig(filter_source="cuthbert"),
+        ),
+    ],
+)
+def test_deprecated_filter_adapters(compute, run, config):
+    eye = jnp.eye(1)
+    model = (
+        dsx.LTI_continuous(A=-eye, L=eye, H=eye, R=eye)
+        if isinstance(config, configs.ContinuousTimeKFConfig)
+        else dsx.LTI_discrete(A=eye, Q=eye, H=eye, R=eye)
+    )
+    with pytest.warns(DeprecationWarning, match="filter_history") as caught:
+        result = compute(model, config, obs_times=TIMES, obs_values=OBSERVATIONS)
+        ll, states, dists = run(
+            "x", model, config, obs_times=TIMES, obs_values=OBSERVATIONS
+        )
+    assert [str(w.message).split()[0] for w in caught] == [
+        compute.__name__,
+        run.__name__,
+    ]
+    expected_ll, expected = (
+        result
+        if compute is cuthbert.compute_cuthbert_filter
+        else (result.marginal_loglik, result)
+    )
+    np.testing.assert_allclose(ll, expected_ll)
+    assert jax.tree.all(jax.tree.map(jnp.allclose, states, expected))
+    assert len(dists) == len(TIMES)

@@ -33,7 +33,11 @@ from dynestyx.inference.enkf_localization import (
     ResolvedEnKFLocalization,
     resolve_enkf_localization,
 )
-from dynestyx.inference.filter_interface import _legacy_filter_result, filter_history
+from dynestyx.inference.filter_interface import (
+    _legacy_filter_result,
+    _warn_deprecated_filter,
+    filter_history,
+)
 from dynestyx.inference.filter_types import FilterInputs as CuthbertInputs
 from dynestyx.inference.filter_types import FilterObservations
 from dynestyx.inference.integrations.utils import (
@@ -772,15 +776,8 @@ def build_ekf(dynamics: DynamicalModel, config: EKFConfig) -> CuthbertFilter:
     )
 
 
-def compute_cuthbert_filter(
-    dynamics: DynamicalModel,
-    filter_config: BaseFilterConfig,
-    key: PRNGKeyArray | None = None,
-    *,
-    align_to_observations: bool = True,
-    store_predicted_ensemble: bool | None = None,
-    resolved_localization: ResolvedEnKFLocalization | None = None,
-    **observations: Unpack[FilterObservations],
+def _cuthbert_config(
+    filter_config, store_predicted_ensemble=None, resolved_localization=None
 ):
     options = dict(filter_config.extra_filter_kwargs)
     if isinstance(filter_config, EnKFConfig):
@@ -791,26 +788,45 @@ def compute_cuthbert_filter(
         )
         if resolved_localization is not None:
             options["_resolved_enkf_localization"] = resolved_localization
-    config = dataclasses.replace(
+    return dataclasses.replace(
         filter_config, filter_source="cuthbert", extra_filter_kwargs=options
     )
-    loglik, outputs = filter_history(
+
+
+def compute_cuthbert_filter(
+    dynamics: DynamicalModel,
+    filter_config: BaseFilterConfig,
+    key: PRNGKeyArray | None = None,
+    *,
+    align_to_observations: bool = True,
+    store_predicted_ensemble: bool | None = None,
+    resolved_localization: ResolvedEnKFLocalization | None = None,
+    **observations: Unpack[FilterObservations],
+):
+    _warn_deprecated_filter("compute_cuthbert_filter")
+    config = _cuthbert_config(
+        filter_config, store_predicted_ensemble, resolved_localization
+    )
+    ll, outputs = filter_history(
         dynamics, config, key, include_initial=not align_to_observations, **observations
     )
-    return loglik, outputs.states
+    return ll, outputs.states
 
 
 def run_discrete_filter(
-    name, dynamics, filter_config, key=None, *, obs_values, **kwargs
+    name,
+    dynamics,
+    filter_config,
+    key=None,
+    *,
+    obs_values,
+    resolved_localization=None,
+    **kwargs,
 ):
+    _warn_deprecated_filter("run_discrete_filter")
     if not len(obs_values):
         return None, None, []
-    return _legacy_filter_result(
-        compute_cuthbert_filter,
-        name,
-        dynamics,
-        filter_config,
-        key,
-        obs_values=obs_values,
-        **kwargs,
+    config = _cuthbert_config(
+        filter_config, resolved_localization=resolved_localization
     )
+    return _legacy_filter_result(dynamics, config, key, obs_values=obs_values, **kwargs)

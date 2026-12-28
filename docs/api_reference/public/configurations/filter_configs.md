@@ -39,6 +39,23 @@ The marginal likelihood always contributes to inference. To also return it as a 
 | `ContinuousTimeEnKFConfig` | Continuous-discrete | High-dimensional or expensive models with lower-dimensional structure and Gaussian observations (approximate). Performs reasonably as a default. *(default)* |
 | `ContinuousTimeDPFConfig`  | Continuous-discrete | Applicable for arbitrary state-space models, but quite expensive and noisy estimates (asymptotically exact in the limit of infinite particles, approximate in practice). |
 
+## Migrating low-level filter calls
+
+The CD-Dynamax and Cuthbert `compute_*_filter` and `run_*_filter` functions are deprecated.
+For a single trajectory, select the backend in the config and call `filter_history` directly.
+
+```python
+from dynestyx.inference.filter_interface import filter_history
+
+config = dsx.configs.KFConfig(filter_source="cuthbert")
+loglik, outputs = filter_history(model, config, obs_times=times, obs_values=ys)
+states = outputs.states
+```
+
+For Cuthbert, use `include_initial=True` to replace `align_to_observations=False`.
+For stochastic filters, pass the PRNG key as `key=`. For filtered distributions or plates,
+use `dsx.condition` inside `with dsx.Filter(config):` and read `result.dists`.
+
 ## Custom filters
 
 Dynestyx also supports building custom filters, which are structured equinox modules. We provide two different types of custom filter interface; the first corresponds to the "predict/update" (or forecast/analysis) model of filtering, while the second corresponds to the "prepare/combine" model used by cuthbert.

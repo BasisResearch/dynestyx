@@ -1,6 +1,5 @@
 """Model-bound continuous-discrete filters using CD-Dynamax numerical kernels."""
 
-from functools import partial
 from typing import Unpack
 
 import jax
@@ -40,7 +39,11 @@ from dynestyx.configs.filters import (
     ContinuousTimeKFConfig,
     ContinuousTimeUKFConfig,
 )
-from dynestyx.inference.filter_interface import _legacy_filter_result, filter_history
+from dynestyx.inference.filter_interface import (
+    _legacy_filter_result,
+    _warn_deprecated_filter,
+    filter_history,
+)
 from dynestyx.inference.filter_types import FilterObservations, PredictUpdateFilter
 from dynestyx.inference.integrations.cd_dynamax.utils import (
     dsx_to_cd_dynamax,
@@ -383,7 +386,11 @@ def compute_continuous_filter(
     key: PRNGKeyArray | None = None,
     **observations: Unpack[FilterObservations],
 ):
-    return filter_history(dynamics, filter_config, key, **observations)[1].states
+    _warn_deprecated_filter("compute_continuous_filter")
+    _, outputs = filter_history(dynamics, filter_config, key, **observations)
+    return outputs.states
 
 
-run_continuous_filter = partial(_legacy_filter_result, compute_continuous_filter)
+def run_continuous_filter(name, dynamics, filter_config, key=None, **kwargs):
+    _warn_deprecated_filter("run_continuous_filter")
+    return _legacy_filter_result(dynamics, filter_config, key, **kwargs)

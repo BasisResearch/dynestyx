@@ -6,6 +6,7 @@ stacks the values returned by `gather_outputs`. The records those callbacks
 receive and return live in `dynestyx.inference.filter_types`.
 """
 
+import warnings
 from collections.abc import Callable
 from typing import cast, overload
 
@@ -37,6 +38,7 @@ from dynestyx.inference.utils.distribution_utils import (
     _posterior_sequence_to_dists,
 )
 from dynestyx.models import DynamicalModel
+from dynestyx.utils.controls import _controls_at_observations
 from dynestyx.utils.random import split_optional_key
 
 
@@ -61,14 +63,9 @@ def step_inputs(
     length = len(times)
     if not length:
         raise ValueError("Filtering requires at least one observation.")
-    if controls is None:
-        controls = jnp.zeros((length, dynamics.control_dim), dtype=ys.dtype)
-    elif len(controls) != length:
-        if ctrl_times is None:
-            raise ValueError(
-                "ctrl_times is required to align controls to observations."
-            )
-        controls = controls[jnp.searchsorted(ctrl_times, times)]
+    controls = _controls_at_observations(
+        times, ctrl_times, controls, control_dim=dynamics.control_dim, dtype=ys.dtype
+    )
     return FilterInputs(
         ys,
         controls,
@@ -319,7 +316,7 @@ def filter_history(
 
 
 def map_outputs_to_dists(
-    outputs: FilterOutputs | CDPosterior | CuthbertState,
+    outputs: FilterOutputs,
     config: _FilterConfig,
     plate_shapes: tuple[int, ...] = (),
     *,
@@ -331,81 +328,80 @@ def map_outputs_to_dists(
     CD-Dynamax or Cuthbert state. Plate dimensions remain batch dimensions
     of the returned distributions.
     """
-    if isinstance(outputs, FilterOutputs):
-        outputs = outputs.belief
-    if isinstance(outputs, CDPosterior):
+    belief = outputs.belief
+    if isinstance(belief, CDPosterior):
         return _posterior_sequence_to_dists(
-            outputs,
-            particle_mode=hasattr(outputs, "particles"),
+            belief,
+            particle_mode=hasattr(belief, "particles"),
             plate_shapes=plate_shapes,
             missing="raise" if continuous_time or plate_shapes else "empty",
             missing_message="Filtered means/covariances were unavailable for a Gaussian rollout path.",
         )
-    if isinstance(outputs, CuthbertState):
+    if isinstance(belief, CuthbertState):
         return _cholesky_state_sequence_to_dists(
-            outputs,
-            particle_mode=hasattr(outputs, "particles"),
+            belief,
+            particle_mode=hasattr(belief, "particles"),
             plate_shapes=plate_shapes,
             covariance_jitter=getattr(
                 config, "recorded_filtered_states_cov_jitter", 0.0
             ),
         )
     gaussian = (
-        outputs.filtered_means is not None,
-        outputs.filtered_covariances is not None,
+        belief.filtered_means is not None,
+        belief.filtered_covariances is not None,
     )
-    particles = (outputs.particles is not None, outputs.log_weights is not None)
+    particles = (belief.particles is not None, belief.log_weights is not None)
     if all(gaussian) and not any(particles):
         return _gaussian_sequence_to_dists(
-            outputs.filtered_means,
-            outputs.filtered_covariances,
+            belief.filtered_means,
+            belief.filtered_covariances,
             plate_shapes=plate_shapes,
         )
     if (
-        outputs.particles is not None
-        and outputs.log_weights is not None
+        belief.particles is not None
+        and belief.log_weights is not None
         and not any(gaussian)
     ):
         return _particle_sequence_to_dists(
-            outputs.particles, outputs.log_weights, plate_shapes=plate_shapes
+            belief.particles, belief.log_weights, plate_shapes=plate_shapes
         )
     raise ValueError(
         "FilterOutputs requires either Gaussian means and covariances or particles and log weights."
     )
 
 
+def _warn_deprecated_filter(name: str) -> None:
+    warnings.warn(
+        f"{name} is deprecated. Use dynestyx.inference.filter_interface.filter_history "
+        "for (loglik, outputs) and read outputs.states, or use dynestyx.Filter "
+        "with dynestyx.condition for distributions.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+
+
 def _legacy_filter_result(
-    compute,
-    name,
     dynamics,
     filter_config,
-    key=None,
+    key,
     *,
     obs_times,
     obs_values,
     ctrl_times=None,
     ctrl_values=None,
-    resolved_localization=None,
     **kwargs,
 ):
-    """Support the original low-level run_* functions with the shared belief conversion."""
-    options = dict(
+    """Preserve run_* return values and ignore unrelated legacy handler kwargs."""
+    ll, outputs = filter_history(
+        dynamics,
+        filter_config,
+        key,
         obs_times=obs_times,
         obs_values=obs_values,
         ctrl_times=ctrl_times,
         ctrl_values=ctrl_values,
     )
-    if resolved_localization is not None:
-        options["resolved_localization"] = resolved_localization
-    history = compute(dynamics, filter_config, key, **options)
-    if isinstance(history, CDPosterior):
-        ll, states = history.marginal_loglik, history
-    else:
-        ll, states = history
-    return (
-        ll,
-        states,
-        map_outputs_to_dists(
-            states, filter_config, continuous_time=dynamics.continuous_time
-        ),
+    dists = map_outputs_to_dists(
+        outputs, filter_config, continuous_time=dynamics.continuous_time
     )
+    return ll, outputs.states, dists
